@@ -15,6 +15,12 @@ It writes, by default into ``dist/``:
   Codex reads to show the plugin name, version, descriptions and icon
   (``assets/icon.svg``).
 
+``python scripts/build_release.py --sync-plugin`` also rewrites the Codex
+marketplace files kept in the repository, so Codex can install the plugin
+straight from GitHub: ``.agents/plugins/marketplace.json`` and the plugin folder
+``plugins/ai-work-architect/`` (the same content as the plugin ZIP). The
+package check fails when that folder is out of date.
+
 Only the files listed in INCLUDE are packaged, so private files placed in the
 folder (configuration, Vault data, caches) never end up in a package. Archive
 timestamps are fixed so the same sources give the same archives.
@@ -48,7 +54,9 @@ INCLUDE = [
     "USER_GUIDE_IT.md", "CHANGELOG.md", "SOURCES.md", "AGENTS.md",
     "docs", "environments", "references", "schemas", "scripts", "templates", "tests",
 ]
-SKIP_PARTS = {"__pycache__", ".git", ".github", "dist"}
+SKIP_PARTS = {"__pycache__", ".git", ".github", "dist", "plugins", ".agents"}
+PLUGIN_DIR = Path("plugins") / NAME
+MARKETPLACE = Path(".agents") / "plugins" / "marketplace.json"
 SKIP_SUFFIXES = {".pyc", ".pyo", ".db", ".db-shm", ".db-wal", ".zip"}
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
@@ -99,6 +107,53 @@ def plugin_manifest() -> dict:
     }
 
 
+def marketplace() -> dict:
+    return {
+        "name": "witzardotz",
+        "interface": {"displayName": "WitzardOtz"},
+        "plugins": [{
+            "name": NAME,
+            "source": {"source": "local", "path": f"./{PLUGIN_DIR.as_posix()}"},
+            "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+            "category": "Productivity",
+        }],
+    }
+
+
+def plugin_entries() -> dict:
+    """Every file of the Codex plugin, as {path inside the plugin: bytes}."""
+    entries = {".codex-plugin/plugin.json":
+               (json.dumps(plugin_manifest(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
+               PLUGIN_ICON: (ROOT / PLUGIN_ICON).read_bytes()}
+    for rel in package_files():
+        entries[f"skills/{NAME}/{rel.as_posix()}"] = (ROOT / rel).read_bytes()
+    return entries
+
+
+def sync_plugin_dir() -> dict:
+    """Write the plugin folder and the marketplace file into the repository."""
+    target = ROOT / PLUGIN_DIR
+    entries = plugin_entries()
+    removed = 0
+    if target.exists():
+        for path in sorted(target.rglob("*"), reverse=True):
+            rel = path.relative_to(target).as_posix()
+            if path.is_file() and rel not in entries:
+                path.unlink(); removed += 1
+            elif path.is_dir() and not any(path.iterdir()):
+                path.rmdir()
+    written = 0
+    for rel, data in entries.items():
+        path = target / rel
+        if not path.is_file() or path.read_bytes() != data:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data); written += 1
+    market = ROOT / MARKETPLACE
+    market.parent.mkdir(parents=True, exist_ok=True)
+    market.write_text(json.dumps(marketplace(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return {"files": len(entries), "written": written, "removed": removed}
+
+
 def _write(zf: zipfile.ZipFile, arcname: str, data: bytes) -> None:
     info = zipfile.ZipInfo(arcname, date_time=FIXED_TIME)
     info.compress_type = zipfile.ZIP_DEFLATED
@@ -111,20 +166,22 @@ def build(out_dir: Path) -> dict:
     files = package_files()
     skill_path = out_dir / SKILL_ZIP
     plugin_path = out_dir / PLUGIN_ZIP
-    with zipfile.ZipFile(skill_path, "w") as skill, zipfile.ZipFile(plugin_path, "w") as plugin:
-        _write(plugin, ".codex-plugin/plugin.json",
-               (json.dumps(plugin_manifest(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-        _write(plugin, PLUGIN_ICON, (ROOT / PLUGIN_ICON).read_bytes())
+    with zipfile.ZipFile(skill_path, "w") as skill:
         for rel in files:
-            data = (ROOT / rel).read_bytes()
-            posix = rel.as_posix()
-            _write(skill, f"{NAME}/{posix}", data)
-            _write(plugin, f"skills/{NAME}/{posix}", data)
+            _write(skill, f"{NAME}/{rel.as_posix()}", (ROOT / rel).read_bytes())
+    with zipfile.ZipFile(plugin_path, "w") as plugin:
+        for arcname, data in plugin_entries().items():
+            _write(plugin, arcname, data)
     return {"version": VERSION, "files": len(files), "skill": str(skill_path), "plugin": str(plugin_path)}
 
 
 def main() -> None:
-    out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist"
+    args = [a for a in sys.argv[1:] if a != "--sync-plugin"]
+    if "--sync-plugin" in sys.argv[1:]:
+        result = sync_plugin_dir()
+        print(f"Codex plugin folder {PLUGIN_DIR.as_posix()}: {result['files']} files, "
+              f"{result['written']} written, {result['removed']} removed; {MARKETPLACE.as_posix()} updated")
+    out_dir = Path(args[0]) if args else ROOT / "dist"
     result = build(out_dir)
     print(f"AWA v{result['version']} packages: {result['files']} files")
     print(result["skill"])

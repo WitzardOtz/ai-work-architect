@@ -1,0 +1,41 @@
+{
+  "name": "ai-work-architect",
+  "version": "0.6.2",
+  "description": "Plan AI-assisted work before execution: decompose it, route each step to verified models, tools and effort, and keep project continuity.",
+  "author": {
+    "name": "WitzardOtz",
+    "url": "https://github.com/WitzardOtz"
+  },
+  "homepage": "https://github.com/WitzardOtz/ai-work-architect",
+  "repository": "https://github.com/WitzardOtz/ai-work-architect",
+  "license": "Apache-2.0",
+  "keywords": [
+    "planning",
+    "routing",
+    "model-selection",
+    "agents",
+    "skills"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "AI Work Architect",
+    "shortDescription": "Plan AI-assisted work before execution",
+    "longDescription": "AI Work Architect helps you decide how to do a piece of AI-assisted work before you start it.\n\nIt breaks the work into steps, routes each step to a model, tool and effort level that the current environment actually offers, keeps the context small, defines how the result will be checked, and records what worked in an optional Vault of immutable events that local and cloud agents can share.\n\nModel facts come from a public, dated resource registry; your own Vault evidence takes over once it is strong enough. Instructions only: the optional command-line tool needs Python 3.9 or later.",
+    "developerName": "WitzardOtz",
+    "category": "Productivity",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "brandColor": "#1F3A5F",
+    "defaultPrompt": [
+      "Plan how to approach this project before we start.",
+      "Which model, tool and effort should I use for this task?",
+      "Break this work into steps we can verify."
+    ],
+    "logo": "./assets/icon.svg",
+    "composerIcon": "./assets/icon.svg",
+    "websiteURL": "https://github.com/WitzardOtz/ai-work-architect"
+  }
+}

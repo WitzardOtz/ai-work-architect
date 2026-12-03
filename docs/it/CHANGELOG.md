@@ -2,6 +2,10 @@
 
 [English](../../CHANGELOG.md) | [Italiano](CHANGELOG.md)
 
+## Non ancora rilasciato
+
+- Codex può installare il plugin direttamente da questo repository GitHub: il repository ora contiene un catalogo Codex (`.agents/plugins/marketplace.json`) e la cartella del plugin `plugins/ai-work-architect/`, generati da `python scripts/build_release.py --sync-plugin`. L'autoverifica del pacchetto fallisce se la cartella non è aggiornata. Nessuna modifica al comportamento della skill.
+
 ## 0.6.2 — 3 dicembre 2026
 
 - Aggiungere l'evento `event.retracted` e i comandi CLI `retract` e `retracted`. Un ritiro esclude un evento di prova o sbagliato da tutte le viste (stato delle esecuzioni, profili d'ambiente, osservazioni, indici) senza modificarne o cancellarne il file. Sta nel Vault, quindi lo applica ogni ambiente, e dà lo stesso risultato qualunque sia l'ordine di arrivo dei file. Ritirare `run.started` elimina l'esecuzione; ritirare `run.closed` la riapre.

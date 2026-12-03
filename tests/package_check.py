@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from awa_vault import ALLOWED_OUTCOMES, EVENT_TYPES, SCHEMA_VERSION, VERSION, validate_event  # noqa: E402
 from awa_cli import parser as cli_parser  # noqa: E402
 
-SKIP_DIRS = {".git", "__pycache__", ".venv"}
+SKIP_DIRS = {".git", "__pycache__", ".venv", "plugins", "dist"}
 PACKAGE_DIRS = ("references", "templates", "scripts", "environments", "tests", "schemas")
 PRIVATE_PATTERNS = [
     re.compile(r"[A-Za-z]:[\\/]+Users[\\/]"),
@@ -181,6 +181,30 @@ def check_event_schema():
         err(f"templates/event.example.json: invalid event ({'; '.join(problems)})")
 
 
+def check_marketplace():
+    from build_release import MARKETPLACE, PLUGIN_DIR, PLUGIN_ICON, marketplace, plugin_entries
+    path = ROOT / MARKETPLACE
+    if not path.is_file():
+        return err(f"{MARKETPLACE.as_posix()}: missing; run python scripts/build_release.py --sync-plugin")
+    if json.loads(path.read_text(encoding="utf-8")) != marketplace():
+        err(f"{MARKETPLACE.as_posix()}: out of date; run python scripts/build_release.py --sync-plugin")
+    target = ROOT / PLUGIN_DIR
+    expected = plugin_entries()
+    present = {p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()} if target.exists() else set()
+    for rel in sorted(set(expected) - present):
+        err(f"{PLUGIN_DIR.as_posix()}/{rel}: missing; run python scripts/build_release.py --sync-plugin")
+    for rel in sorted(present - set(expected)):
+        err(f"{PLUGIN_DIR.as_posix()}/{rel}: not part of the plugin; run python scripts/build_release.py --sync-plugin")
+    for rel in sorted(present & set(expected)):
+        data = (target / rel).read_bytes()
+        if rel == PLUGIN_ICON:
+            # Copying tools may add provenance metadata to an SVG; require only a readable icon.
+            if b"<svg" not in data:
+                err(f"{PLUGIN_DIR.as_posix()}/{rel}: not an SVG image")
+        elif data.replace(b"\r\n", b"\n") != expected[rel].replace(b"\r\n", b"\n"):
+            err(f"{PLUGIN_DIR.as_posix()}/{rel}: differs from the skill; run python scripts/build_release.py --sync-plugin")
+
+
 def check_release_packages():
     import tempfile
     import zipfile
@@ -233,7 +257,7 @@ def check_release_packages():
 
 def main():
     for check in (check_frontmatter, check_versions, check_links, check_languages,
-                  check_entrypoint_reach, check_cli_commands, check_json_and_privacy, check_event_schema,
+                  check_entrypoint_reach, check_cli_commands, check_json_and_privacy, check_event_schema, check_marketplace,
                   check_release_packages):
         check()
     if errors:
