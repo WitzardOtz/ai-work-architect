@@ -207,6 +207,28 @@ def check_release_packages():
                 err(f"{PLUGIN_ZIP}: manifest name/version {manifest.get('name')}/{manifest.get('version')} differ from {NAME}/{VERSION}")
             if manifest.get("skills") != "./skills/" or not manifest.get("author", {}).get("name"):
                 err(f"{PLUGIN_ZIP}: manifest must declare skills './skills/' and author.name")
+            ui = manifest.get("interface", {})
+            for key in ("displayName", "shortDescription", "longDescription", "developerName"):
+                if not str(ui.get(key, "")).strip():
+                    err(f"{PLUGIN_ZIP}: interface.{key} is required and must be non-empty")
+            if len(str(ui.get("longDescription", ""))) > 4000:
+                err(f"{PLUGIN_ZIP}: interface.longDescription must be 4,000 characters or fewer")
+            caps = ui.get("capabilities")
+            if not isinstance(caps, list) or not all(isinstance(c, str) and c.strip() for c in caps):
+                err(f"{PLUGIN_ZIP}: interface.capabilities must be a list of strings")
+            if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(ui.get("brandColor", ""))):
+                err(f"{PLUGIN_ZIP}: interface.brandColor must be a six-digit hex color")
+            prompts = ui.get("defaultPrompt")
+            if not (isinstance(prompts, list) and 1 <= len(prompts) <= 3
+                    and all(isinstance(x, str) and 0 < len(x) <= 128 and "\n" not in x for x in prompts)):
+                err(f"{PLUGIN_ZIP}: interface.defaultPrompt must be 1-3 one-line strings of at most 128 characters")
+            for key in ("websiteURL", "privacyPolicyURL", "termsOfServiceURL"):
+                if key in ui and not str(ui[key]).startswith("https://"):
+                    err(f"{PLUGIN_ZIP}: interface.{key} must be an https URL")
+            for key in ("logo", "composerIcon"):
+                ref = str(ui.get(key, ""))
+                if not ref.startswith("./") or ref[2:] not in names:
+                    err(f"{PLUGIN_ZIP}: interface.{key} must point to a file inside the package")
 
 
 def main():

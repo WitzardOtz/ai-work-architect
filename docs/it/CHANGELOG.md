@@ -9,6 +9,7 @@
 - La CLI ora controlla ogni evento rispetto allo schema prima di scriverlo; gli eventi non validi non lasciano alcun file.
 - Indicazioni per gli adattatori cloud: verificare prima del caricamento, rileggere e confrontare l'hash, evitare scritture doppie dopo un caricamento dall'esito incerto, creare cartelle mensili solo se autorizzati ed elencare direttamente le cartelle quando la ricerca non restituisce nulla.
 - Aggiungere un profilo d'ambiente per OpenAI dots, basato su un test di interoperabilità.
+- Pacchetto del plugin per Codex: il manifest ora include descrizione estesa, capacità, colore, prompt suggeriti e icona (`assets/icon.svg`) richiesti da Codex; il controllo del pacchetto le verifica.
 - La cache degli eventi viene ricostruita automaticamente al primo uso (versione della cache 0.6). I file di evento e la versione 1.0 dello schema non cambiano. Le versioni precedenti alla 0.6.2 leggono senza errori i Vault che contengono ritiri, ma continuano a mostrare gli eventi ritirati.
 
 ## 0.6.1 — 19 novembre 2026

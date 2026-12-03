@@ -9,6 +9,7 @@
 - The CLI now checks every event against the schema before writing it; invalid events leave no file.
 - Cloud adapter guidance: validate before uploading, read back and compare the hash, avoid duplicate writes after an unclear upload, create month folders only when authorized, and list folders directly when search returns nothing.
 - Add an environment profile for OpenAI dots, based on one interoperability test.
+- Codex plugin package: the manifest now includes the long description, capabilities, brand color, suggested prompts and icon (`assets/icon.svg`) that Codex requires; the package check verifies them.
 - The event cache is rebuilt automatically on first use (cache version 0.6). Event files and schema version 1.0 are unchanged. Versions before 0.6.2 read Vaults that contain retractions without errors but still show the retracted events.
 
 ## 0.6.1 — 2026-11-19

@@ -12,7 +12,8 @@ It writes, by default into ``dist/``:
   that reads a skills folder or accepts a skill upload.
 - ``ai-work-architect-codex-plugin.zip``: the same skill under
   ``skills/ai-work-architect/`` plus ``.codex-plugin/plugin.json``, the manifest
-  Codex reads to show the plugin name and version.
+  Codex reads to show the plugin name, version, descriptions and icon
+  (``assets/icon.svg``).
 
 Only the files listed in INCLUDE are packaged, so private files placed in the
 folder (configuration, Vault data, caches) never end up in a package. Archive
@@ -33,6 +34,15 @@ NAME = "ai-work-architect"
 REPO = "https://github.com/WitzardOtz/ai-work-architect"
 SKILL_ZIP = "ai-work-architect-skill.zip"
 PLUGIN_ZIP = "ai-work-architect-codex-plugin.zip"
+PLUGIN_ICON = "assets/icon.svg"
+LONG_DESCRIPTION = (
+    "AI Work Architect helps you decide how to do a piece of AI-assisted work before you start it.\n\n"
+    "It breaks the work into steps, routes each step to a model, tool and effort level that the current "
+    "environment actually offers, keeps the context small, defines how the result will be checked, and "
+    "records what worked in an optional Vault of immutable events that local and cloud agents can share.\n\n"
+    "Model facts come from a public, dated resource registry; your own Vault evidence takes over once it "
+    "is strong enough. Instructions only: the optional command-line tool needs Python 3.9 or later."
+)
 INCLUDE = [
     "SKILL.md", "MANIFEST.json", "LICENSE", "README.md", "README_IT.md", "USER_GUIDE_EN.md",
     "USER_GUIDE_IT.md", "CHANGELOG.md", "SOURCES.md", "AGENTS.md",
@@ -72,8 +82,18 @@ def plugin_manifest() -> dict:
         "interface": {
             "displayName": "AI Work Architect",
             "shortDescription": "Plan AI-assisted work before execution",
+            "longDescription": LONG_DESCRIPTION,
             "developerName": "WitzardOtz",
             "category": "Productivity",
+            "capabilities": ["Interactive", "Read", "Write"],
+            "brandColor": "#1F3A5F",
+            "defaultPrompt": [
+                "Plan how to approach this project before we start.",
+                "Which model, tool and effort should I use for this task?",
+                "Break this work into steps we can verify.",
+            ],
+            "logo": f"./{PLUGIN_ICON}",
+            "composerIcon": f"./{PLUGIN_ICON}",
             "websiteURL": REPO,
         },
     }
@@ -94,6 +114,7 @@ def build(out_dir: Path) -> dict:
     with zipfile.ZipFile(skill_path, "w") as skill, zipfile.ZipFile(plugin_path, "w") as plugin:
         _write(plugin, ".codex-plugin/plugin.json",
                (json.dumps(plugin_manifest(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        _write(plugin, PLUGIN_ICON, (ROOT / PLUGIN_ICON).read_bytes())
         for rel in files:
             data = (ROOT / rel).read_bytes()
             posix = rel.as_posix()
