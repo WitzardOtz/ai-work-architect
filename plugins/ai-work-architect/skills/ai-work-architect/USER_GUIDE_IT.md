@@ -8,7 +8,7 @@ AWA aiuta un agente AI a organizzare il lavoro: chiarire il risultato, dividerlo
 
 ## 1. Installare e iniziare
 
-Scarica il pacchetto per il tuo ambiente dall'[ultima versione pubblicata](https://github.com/WitzardOtz/ai-work-architect/releases/latest): `ai-work-architect-codex-plugin.zip` per Codex, `ai-work-architect-skill.zip` per Claude, Claude Code, Antigravity e altri agenti. La tabella nel [README](README_IT.md#ottenere-la-skill) indica dove va ciascuno. Installa il pacchetto intero, non il solo `SKILL.md`, e dopo ogni nuova versione installa il nuovo pacchetto: una copia installata non si aggiorna da sola.
+In Codex il modo più semplice è aggiungere questo repository come marketplace di plugin (`WitzardOtz/ai-work-architect`, riferimento `main`) e installare da lì AI Work Architect; vedi il [README](README_IT.md#ottenere-la-skill). Altrimenti scarica il pacchetto per il tuo ambiente dall'[ultima versione pubblicata](https://github.com/WitzardOtz/ai-work-architect/releases/latest): `ai-work-architect-skill.zip` per Claude, Claude Code, Antigravity e altri agenti, `ai-work-architect-codex-plugin.zip` per Codex senza marketplace. La tabella nel [README](README_IT.md#ottenere-la-skill) indica dove va ciascuno. Installa il pacchetto intero, non il solo `SKILL.md`, e dopo ogni nuova versione installa il nuovo pacchetto: una copia installata non si aggiorna da sola.
 
 Poi scrivi all'agente:
 

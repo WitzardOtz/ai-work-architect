@@ -8,7 +8,7 @@ It is a skill with instructions, templates and supporting tools. The wizard is a
 
 ## 1. Install and start
 
-Download the package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest): `ai-work-architect-codex-plugin.zip` for Codex, `ai-work-architect-skill.zip` for Claude, Claude Code, Antigravity and other agents. The table in [the README](README.md#get-the-skill) says where each one goes. Install the whole package, not `SKILL.md` alone, and install the new package after each release: an installed copy does not update itself.
+In Codex, the simplest way is to add this repository as a plugin marketplace (`WitzardOtz/ai-work-architect`, reference `main`) and install AI Work Architect from it; see [the README](README.md#get-the-skill). Otherwise, download the package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest): `ai-work-architect-skill.zip` for Claude, Claude Code, Antigravity and other agents, `ai-work-architect-codex-plugin.zip` for Codex without the marketplace. The table in [the README](README.md#get-the-skill) says where each one goes. Install the whole package, not `SKILL.md` alone, and install the new package after each release: an installed copy does not update itself.
 
 Then tell the agent:
 

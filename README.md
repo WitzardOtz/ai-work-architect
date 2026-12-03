@@ -47,7 +47,8 @@ Download the ready-made package for your environment from the [latest release](h
 
 | Environment | Package | How to install |
 |---|---|---|
-| Codex (ChatGPT desktop app) | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Customize (Personalizza), open Plugins, choose Add and upload the ZIP. Codex shows the AWA version from the plugin manifest. |
+| Codex (ChatGPT desktop app), from GitHub — recommended | no download | In Customize, open Plugins, choose Add → Add plugin marketplace, enter `WitzardOtz/ai-work-architect` as source and `main` as Git reference, then install AI Work Architect from the WitzardOtz marketplace. New versions are read from this repository, with no ZIP to upload again; if one does not appear, use the refresh button on the Plugins page. |
+| Codex, offline package | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Customize, open Plugins, choose Add and upload the ZIP. Remove a previous copy first. Codex shows the AWA version from the plugin manifest. |
 | Claude apps (claude.ai, desktop) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Upload the ZIP where the app accepts skills. |
 | Claude Code, Antigravity and other agents that read a skills folder | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Extract it into the agent's skills folder, so that you get `.../skills/ai-work-architect/SKILL.md`. Claude Code reads `~/.claude/skills/`. On the Antigravity installations observed, global skills are in `~/.gemini/config/skills/`; check the agent's skill list after a restart. |
 

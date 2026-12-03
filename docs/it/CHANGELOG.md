@@ -4,7 +4,7 @@
 
 ## Non ancora rilasciato
 
-- Codex può installare il plugin direttamente da questo repository GitHub: il repository ora contiene un catalogo Codex (`.agents/plugins/marketplace.json`) e la cartella del plugin `plugins/ai-work-architect/`, generati da `python scripts/build_release.py --sync-plugin`. L'autoverifica del pacchetto fallisce se la cartella non è aggiornata. Nessuna modifica al comportamento della skill.
+- Codex può installare il plugin direttamente da questo repository GitHub: il repository ora contiene un catalogo Codex (`.agents/plugins/marketplace.json`) e la cartella del plugin `plugins/ai-work-architect/`, generati da `python scripts/build_release.py --sync-plugin`. L'autoverifica del pacchetto fallisce se la cartella non è aggiornata. L'installazione da GitHub è stata verificata nell'app desktop di Codex su Windows; README e guide pratiche ora la consigliano. Nessuna modifica al comportamento della skill.
 
 ## 0.6.2 — 3 dicembre 2026
 
