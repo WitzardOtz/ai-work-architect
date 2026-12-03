@@ -11,11 +11,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from awa_vault import VERSION  # noqa: E402
+from awa_vault import ALLOWED_OUTCOMES, EVENT_TYPES, SCHEMA_VERSION, VERSION, validate_event  # noqa: E402
 from awa_cli import parser as cli_parser  # noqa: E402
 
 SKIP_DIRS = {".git", "__pycache__", ".venv"}
-PACKAGE_DIRS = ("references", "templates", "scripts", "environments", "tests")
+PACKAGE_DIRS = ("references", "templates", "scripts", "environments", "tests", "schemas")
 PRIVATE_PATTERNS = [
     re.compile(r"[A-Za-z]:[\\/]+Users[\\/]"),
     re.compile(r"/(?:Users|home)/[A-Za-z0-9._-]+/"),
@@ -165,6 +165,22 @@ def check_json_and_privacy():
                     err(f"{rel(path)}: possible private path or address {hit.group(0)!r}")
 
 
+def check_event_schema():
+    schema = json.loads(read("schemas/event.schema.json"))
+    props = schema.get("properties", {})
+    if props.get("schema_version", {}).get("const") != SCHEMA_VERSION:
+        err("schemas/event.schema.json: schema_version differs from scripts/awa_vault.py")
+    if set(props.get("event_type", {}).get("enum", [])) != EVENT_TYPES:
+        err("schemas/event.schema.json: event types differ from scripts/awa_vault.py EVENT_TYPES")
+    outcomes = [c["then"]["properties"]["payload"]["properties"]["outcome"]["enum"]
+                for c in schema.get("allOf", []) if c["if"]["properties"]["event_type"].get("const") == "run.closed"]
+    if not outcomes or set(outcomes[0]) != ALLOWED_OUTCOMES:
+        err("schemas/event.schema.json: run.closed outcomes differ from scripts/awa_vault.py ALLOWED_OUTCOMES")
+    problems = validate_event(json.loads(read("templates/event.example.json")))
+    if problems:
+        err(f"templates/event.example.json: invalid event ({'; '.join(problems)})")
+
+
 def check_release_packages():
     import tempfile
     import zipfile
@@ -173,7 +189,7 @@ def check_release_packages():
         build(Path(td))
         with zipfile.ZipFile(Path(td) / SKILL_ZIP) as z:
             names = set(z.namelist())
-            for needed in ("SKILL.md", "references/resource-registry.md", "scripts/awa_cli.py"):
+            for needed in ("SKILL.md", "references/resource-registry.md", "scripts/awa_cli.py", "schemas/event.schema.json"):
                 if f"{NAME}/{needed}" not in names:
                     err(f"{SKILL_ZIP}: missing {NAME}/{needed}")
             if any(".github/" in n or "__pycache__" in n or not n.startswith(NAME + "/") for n in names):
@@ -195,7 +211,8 @@ def check_release_packages():
 
 def main():
     for check in (check_frontmatter, check_versions, check_links, check_languages,
-                  check_entrypoint_reach, check_cli_commands, check_json_and_privacy, check_release_packages):
+                  check_entrypoint_reach, check_cli_commands, check_json_and_privacy, check_event_schema,
+                  check_release_packages):
         check()
     if errors:
         for message in errors:

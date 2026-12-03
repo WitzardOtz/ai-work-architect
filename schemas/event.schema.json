@@ -1,0 +1,354 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/WitzardOtz/ai-work-architect/main/schemas/event.schema.json",
+  "title": "AWA Vault event",
+  "description": "One immutable event file of the AI Work Architect Vault, event schema 1.0. The CLI command validate-event applies the same rules and also checks the file name and folder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "occurred_at",
+    "event_type",
+    "architect_version",
+    "environment",
+    "device_id",
+    "payload"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$",
+      "description": "ULID: 26 characters, Crockford base32, uppercase; also the de-duplication key."
+    },
+    "occurred_at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?Z$",
+      "description": "UTC timestamp ending in Z."
+    },
+    "event_type": {
+      "enum": [
+        "capability.observed",
+        "environment.profile_published",
+        "event.retracted",
+        "pattern.observed",
+        "run.closed",
+        "run.execution",
+        "run.recommended",
+        "run.rerouted",
+        "run.started",
+        "skill.observed"
+      ]
+    },
+    "architect_version": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "environment": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "device_id": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "run_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^R_[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "project_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "\\S"
+    },
+    "task_family": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "\\S"
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "run.started"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "run_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object",
+            "required": [
+              "description"
+            ],
+            "properties": {
+              "description": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "enum": [
+              "run.recommended",
+              "run.execution",
+              "run.rerouted"
+            ]
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "run_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "run.closed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "required": [
+          "run_id"
+        ],
+        "properties": {
+          "run_id": {
+            "type": "string"
+          },
+          "payload": {
+            "type": "object",
+            "required": [
+              "outcome"
+            ],
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "ABANDONED",
+                  "FAILED",
+                  "FIRST_PASS_ACCEPTED",
+                  "MAJOR_CORRECTION",
+                  "MINOR_CORRECTION",
+                  "OUTCOME_UNKNOWN",
+                  "REROUTED"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "environment.profile_published"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "capabilities"
+            ],
+            "properties": {
+              "capabilities": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "capability.observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "resource_id",
+              "capability",
+              "assessment"
+            ],
+            "properties": {
+              "resource_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "capability": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "assessment": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "skill.observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "skill_id",
+              "outcome"
+            ],
+            "properties": {
+              "skill_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "outcome": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "pattern.observed"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "pattern_id",
+              "outcome"
+            ],
+            "properties": {
+              "pattern_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "outcome": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event_type": {
+            "const": "event.retracted"
+          }
+        },
+        "required": [
+          "event_type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "type": "object",
+            "required": [
+              "target_event_id",
+              "reason"
+            ],
+            "properties": {
+              "target_event_id": {
+                "type": "string",
+                "pattern": "^[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+              },
+              "reason": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

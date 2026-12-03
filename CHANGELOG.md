@@ -2,6 +2,15 @@
 
 [English](CHANGELOG.md) | [Italiano](docs/it/CHANGELOG.md)
 
+## 0.6.2 — 2026-12-03
+
+- Add the `event.retracted` event and the CLI commands `retract` and `retracted`. A retraction takes a test or mistaken event out of every view (run state, environment profiles, observations, indexes) without editing or deleting its file. It is stored in the Vault, so every environment applies it, and gives the same result whatever the order in which files arrive. Retracting `run.started` removes the run; retracting `run.closed` reopens it.
+- Add `schemas/event.schema.json`, the public schema of a Vault event, and the CLI command `validate-event`, which checks event files against it, including the file name and month folder, and reports size and SHA-256. It needs no configuration, so cloud agents that write events through a Drive connector can use it.
+- The CLI now checks every event against the schema before writing it; invalid events leave no file.
+- Cloud adapter guidance: validate before uploading, read back and compare the hash, avoid duplicate writes after an unclear upload, create month folders only when authorized, and list folders directly when search returns nothing.
+- Add an environment profile for OpenAI dots, based on one interoperability test.
+- The event cache is rebuilt automatically on first use (cache version 0.6). Event files and schema version 1.0 are unchanged. Versions before 0.6.2 read Vaults that contain retractions without errors but still show the retracted events.
+
 ## 0.6.1 — 2026-11-19
 
 - Add `scripts/build_release.py`, which builds two installable packages for each release: `ai-work-architect-skill.zip` (skill folder for Claude, Claude Code, Antigravity and other agents) and `ai-work-architect-codex-plugin.zip` (Codex plugin layout with `.codex-plugin/plugin.json`, so Codex shows the right version). Only package files are included.

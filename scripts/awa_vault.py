@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AI Work Architect v0.4 persistent event vault.
+"""AI Work Architect persistent event vault (event schema 1.0).
 
 Stdlib only. The canonical state is an immutable event store. A local SQLite
 cache/index is disposable and can always be rebuilt from event files.
@@ -29,10 +29,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-VERSION = "0.6.1"
+VERSION = "0.6.2"
 SCHEMA_VERSION = "1.0"
 # Bump when projection logic changes: a cache built by older logic is rebuilt from events.
-CACHE_VERSION = "0.5"
+CACHE_VERSION = "0.6"
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 ALLOWED_OUTCOMES = {
     "FIRST_PASS_ACCEPTED",
@@ -43,6 +43,32 @@ ALLOWED_OUTCOMES = {
     "ABANDONED",
     "OUTCOME_UNKNOWN",
 }
+# Event types this version writes and validates. Readers keep unknown types in the
+# event table and ignore them in projections, so older versions survive newer events.
+EVENT_TYPES = {
+    "run.started",
+    "run.recommended",
+    "run.execution",
+    "run.rerouted",
+    "run.closed",
+    "environment.profile_published",
+    "capability.observed",
+    "skill.observed",
+    "pattern.observed",
+    "event.retracted",
+}
+RESERVED_EVENT_TYPES = {"project.updated", "artifact.registered"}
+RUN_EVENT_TYPES = {"run.started", "run.recommended", "run.execution", "run.rerouted", "run.closed"}
+HEADER_KEYS = {
+    "schema_version", "event_id", "occurred_at", "event_type", "architect_version", "environment",
+    "device_id", "run_id", "project_id", "task_family", "summary", "payload",
+}
+REQUIRED_HEADER_KEYS = {"schema_version", "event_id", "occurred_at", "event_type", "architect_version",
+                        "environment", "device_id", "payload"}
+ULID_RE = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+RUN_ID_RE = re.compile(r"^R_[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+UTC_TIMESTAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$")
+FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+\.json$")
 
 
 def utc_now() -> datetime:
@@ -83,6 +109,133 @@ def normalize_token(value: Optional[str]) -> Optional[str]:
     s = str(value).strip().lower()
     s = re.sub(r"[\s\-]+", "_", s)
     return re.sub(r"_+", "_", s)
+
+
+def _is_utc_timestamp(value: Any) -> bool:
+    if not isinstance(value, str) or not UTC_TIMESTAMP_RE.match(value):
+        return False
+    try:
+        datetime.fromisoformat(value[:19])
+    except ValueError:
+        return False
+    return True
+
+
+def _non_empty_str(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def validate_event(event: Any, path: Optional[Path] = None) -> List[str]:
+    """Return the problems that make `event` invalid for this version; empty means valid.
+
+    The rules match schemas/event.schema.json. Writers without the CLI (cloud
+    connectors, other agents) can run `awa_cli.py validate-event` before upload.
+    """
+    if not isinstance(event, dict):
+        return ["event must be a JSON object"]
+    errors: List[str] = []
+    missing = sorted(REQUIRED_HEADER_KEYS - set(event))
+    if missing:
+        errors.append(f"missing header fields: {', '.join(missing)}")
+    extra = sorted(set(event) - HEADER_KEYS)
+    if extra:
+        errors.append(f"unknown header fields: {', '.join(extra)}")
+    if "schema_version" in event and event["schema_version"] != SCHEMA_VERSION:
+        errors.append(f"schema_version must be {SCHEMA_VERSION!r}")
+    eid = event.get("event_id")
+    if "event_id" in event and not (isinstance(eid, str) and ULID_RE.match(eid)):
+        errors.append("event_id must be a ULID: 26 characters, Crockford base32, uppercase")
+    if "occurred_at" in event and not _is_utc_timestamp(event["occurred_at"]):
+        errors.append("occurred_at must be a UTC timestamp like 2026-12-03T21:02:00.530Z")
+    etype = event.get("event_type")
+    if "event_type" in event:
+        if etype in RESERVED_EVENT_TYPES:
+            errors.append(f"event_type {etype!r} is reserved and not written by this version")
+        elif etype not in EVENT_TYPES:
+            errors.append(f"unknown event_type {etype!r}; known: {', '.join(sorted(EVENT_TYPES))}")
+    for key in ("architect_version", "environment", "device_id"):
+        if key in event and not _non_empty_str(event[key]):
+            errors.append(f"{key} must be a non-empty string")
+    for key in ("project_id", "task_family"):
+        if event.get(key) is not None and not _non_empty_str(event[key]):
+            errors.append(f"{key} must be null or a non-empty string")
+    if "summary" in event and not (isinstance(event["summary"], str) and len(event["summary"]) <= 500):
+        errors.append("summary must be a string of at most 500 characters")
+    rid = event.get("run_id")
+    if rid is not None and not (isinstance(rid, str) and RUN_ID_RE.match(rid)):
+        errors.append("run_id must be null or R_ followed by a ULID")
+    payload = event.get("payload")
+    if "payload" in event and not isinstance(payload, dict):
+        errors.append("payload must be a JSON object")
+        payload = None
+    if payload is not None and etype in EVENT_TYPES:
+        errors.extend(_validate_payload(etype, event, payload))
+    if path is not None:
+        errors.extend(_validate_location(event, Path(path)))
+    return errors
+
+
+def _validate_payload(etype: str, event: Dict[str, Any], payload: Dict[str, Any]) -> List[str]:
+    errors: List[str] = []
+    if etype in RUN_EVENT_TYPES and not event.get("run_id"):
+        errors.append(f"{etype} requires run_id")
+    if etype == "run.started" and not _non_empty_str(payload.get("description")):
+        errors.append("run.started requires payload.description")
+    if etype == "run.closed" and payload.get("outcome") not in ALLOWED_OUTCOMES:
+        errors.append(f"run.closed requires payload.outcome in {sorted(ALLOWED_OUTCOMES)}")
+    if etype == "environment.profile_published":
+        if not isinstance(payload.get("capabilities"), dict):
+            errors.append("environment.profile_published requires payload.capabilities as an object")
+        if payload.get("last_verified") is not None and not _is_utc_timestamp(payload["last_verified"]):
+            errors.append("payload.last_verified must be a UTC timestamp")
+    required = {
+        "capability.observed": ("resource_id", "capability", "assessment"),
+        "skill.observed": ("skill_id", "outcome"),
+        "pattern.observed": ("pattern_id", "outcome"),
+        "event.retracted": ("reason",),
+    }.get(etype, ())
+    for key in required:
+        if not _non_empty_str(payload.get(key)):
+            errors.append(f"{etype} requires payload.{key}")
+    if etype == "event.retracted":
+        target = payload.get("target_event_id")
+        if not (isinstance(target, str) and ULID_RE.match(target)):
+            errors.append("event.retracted requires payload.target_event_id as a ULID")
+        elif target == event.get("event_id"):
+            errors.append("an event cannot retract itself")
+    return errors
+
+
+def _validate_location(event: Dict[str, Any], path: Path) -> List[str]:
+    errors: List[str] = []
+    if not FILENAME_RE.match(path.name):
+        errors.append("file name must use only letters, digits, '.', '_' and '-' and end in .json")
+    eid, etype = event.get("event_id"), event.get("event_type")
+    if isinstance(eid, str) and isinstance(etype, str):
+        prefix = f"{eid}__{safe_slug(etype, max_len=40)}__"
+        if not path.name.startswith(prefix):
+            errors.append(f"file name must start with {prefix}")
+    occurred = event.get("occurred_at")
+    month, year = path.parent.name, path.parent.parent.name
+    if _is_utc_timestamp(occurred) and month.isdigit() and year.isdigit():
+        if (year, month) != (occurred[:4], occurred[5:7]):
+            errors.append(f"file is in {year}/{month} but occurred_at is in {occurred[:4]}/{occurred[5:7]}")
+    return errors
+
+
+def check_event_file(path: Path) -> Dict[str, Any]:
+    """Validate one event file without a Vault or configuration; report size and SHA-256."""
+    path = Path(path)
+    raw = path.read_bytes()
+    result: Dict[str, Any] = {"file": str(path), "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+    try:
+        event = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as exc:
+        return {**result, "valid": False, "errors": [f"not valid UTF-8 JSON: {exc}"]}
+    errors = validate_event(event, path)
+    if isinstance(event, dict):
+        result.update({"event_id": event.get("event_id"), "event_type": event.get("event_type")})
+    return {**result, "valid": not errors, "errors": errors}
 
 
 def atomic_write_json(path: Path, data: Any, *, replace_existing: bool = False) -> None:
@@ -180,6 +333,7 @@ CREATE TABLE IF NOT EXISTS events (
   device_id TEXT,
   summary TEXT,
   payload_json TEXT,
+  architect_version TEXT,
   source_relpath TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_run ON events(run_id);
@@ -249,6 +403,13 @@ CREATE TABLE IF NOT EXISTS generic_observations (
   source_event_id TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_generic_kind ON generic_observations(kind);
+
+CREATE TABLE IF NOT EXISTS retractions (
+  target_event_id TEXT PRIMARY KEY,
+  retraction_event_id TEXT NOT NULL,
+  reason TEXT,
+  retracted_at TEXT NOT NULL
+);
 """
 
 
@@ -326,6 +487,9 @@ class AWAVault:
             "summary": (summary or "").strip()[:500],
             "payload": payload or {},
         }
+        problems = validate_event(event)
+        if problems:
+            raise ValueError("invalid event: " + "; ".join(problems))
         path = self._event_path(event)
         atomic_write_json(path, event)
         self._ingest_file(path)
@@ -355,12 +519,13 @@ class AWAVault:
             return event
         self.conn.execute(
             """INSERT INTO events(event_id,schema_version,event_type,occurred_at,run_id,project_id,task_family,
-               environment,device_id,summary,payload_json,source_relpath) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+               environment,device_id,summary,payload_json,architect_version,source_relpath) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
                 event["event_id"], event.get("schema_version", "1.0"), event["event_type"], event["occurred_at"],
                 event.get("run_id"), event.get("project_id"), normalize_token(event.get("task_family")),
                 event.get("environment"), event.get("device_id"), event.get("summary", ""),
-                json.dumps(event.get("payload", {}), ensure_ascii=False, separators=(",", ":")), rel,
+                json.dumps(event.get("payload", {}), ensure_ascii=False, separators=(",", ":")),
+                event.get("architect_version"), rel,
             ),
         )
         stat = path.stat()
@@ -413,7 +578,8 @@ class AWAVault:
         closed_payload: Dict[str, Any] = {}
         updated = None
         for r in self.conn.execute(
-                "SELECT event_type,occurred_at,payload_json FROM events WHERE run_id=? ORDER BY occurred_at,event_id", (rid,)):
+                "SELECT event_type,occurred_at,payload_json FROM events WHERE run_id=? "
+                "AND event_id NOT IN (SELECT target_event_id FROM retractions) ORDER BY occurred_at,event_id", (rid,)):
             etype, ts = r["event_type"], r["occurred_at"]
             updated = ts if updated is None or ts > updated else updated
             if etype == "run.recommended":
@@ -436,11 +602,47 @@ class AWAVault:
              recommended, actual, updated, rid),
         )
 
+    def _is_retracted(self, event_id: str) -> bool:
+        return self.conn.execute("SELECT 1 FROM retractions WHERE target_event_id=?", (event_id,)).fetchone() is not None
+
+    def _reproject_all(self) -> None:
+        """Rebuild every projection from the event table, skipping retracted events.
+
+        Called when a retraction arrives, so the result is the same whether the
+        retraction is ingested before or after the event it retracts.
+        """
+        for table in ("run_state", "environment_profiles", "resource_observations", "generic_observations"):
+            self.conn.execute(f"DELETE FROM {table}")
+        rows = self.conn.execute(
+            "SELECT * FROM events WHERE event_type != 'event.retracted' ORDER BY occurred_at,event_id").fetchall()
+        for r in rows:
+            self._project_event({
+                "event_id": r["event_id"], "event_type": r["event_type"], "occurred_at": r["occurred_at"],
+                "run_id": r["run_id"], "project_id": r["project_id"], "task_family": r["task_family"],
+                "environment": r["environment"], "device_id": r["device_id"], "summary": r["summary"],
+                "architect_version": r["architect_version"], "payload": json.loads(r["payload_json"] or "{}"),
+            })
+
     def _project_event(self, event: Dict[str, Any]) -> None:
         etype = event["event_type"]
         payload = event.get("payload") or {}
         rid = event.get("run_id")
         ts = event["occurred_at"]
+        if etype == "event.retracted":
+            target = payload.get("target_event_id")
+            if isinstance(target, str) and target and target != event["event_id"]:
+                # Keep the earliest retraction of a target so the stored row does not depend on arrival order.
+                self.conn.execute(
+                    """INSERT INTO retractions(target_event_id,retraction_event_id,reason,retracted_at) VALUES(?,?,?,?)
+                       ON CONFLICT(target_event_id) DO UPDATE SET retraction_event_id=excluded.retraction_event_id,
+                       reason=excluded.reason,retracted_at=excluded.retracted_at
+                       WHERE (excluded.retracted_at, excluded.retraction_event_id) < (retractions.retracted_at, retractions.retraction_event_id)""",
+                    (target, event["event_id"], payload.get("reason"), ts),
+                )
+                self._reproject_all()
+            return
+        if self._is_retracted(event["event_id"]):
+            return
         if etype == "run.started" and rid:
             desc = (event.get("summary") or payload.get("description") or event.get("task_family") or event.get("project_id") or "run").strip()
             self.conn.execute(
@@ -546,6 +748,35 @@ class AWAVault:
         rid = rows[0]["run_id"]
         self.close_run(rid, outcome=outcome, failure_mode=failure_mode, notes=notes)
         return {**rows[0], "status": "CLOSED", "outcome": outcome.upper()}
+
+    # ---------- retractions ----------
+    def retract(self, target_event_id: str, *, reason: str) -> Dict[str, Any]:
+        """Exclude one event from every view by writing a new event; the original file is never touched."""
+        reason = (reason or "").strip()
+        if not reason:
+            raise ValueError("a reason is required to retract an event")
+        self.scan_new_events()
+        row = self.conn.execute("SELECT event_type FROM events WHERE event_id=?", (target_event_id,)).fetchone()
+        if not row:
+            raise ValueError(f"event {target_event_id} is not in this Vault (or has not synced here yet): nothing retracted")
+        if row["event_type"] == "event.retracted":
+            raise ValueError("a retraction cannot be retracted")
+        existing = self.conn.execute("SELECT * FROM retractions WHERE target_event_id=?", (target_event_id,)).fetchone()
+        if existing:
+            return {"already_retracted": True, **dict(existing)}
+        event = self.write_event(
+            "event.retracted", summary=f"retracted {row['event_type']} {target_event_id}: {reason}"[:500],
+            payload={"target_event_id": target_event_id, "target_event_type": row["event_type"], "reason": reason[:1000]},
+        )
+        return {"already_retracted": False, "target_event_id": target_event_id, "target_event_type": row["event_type"],
+                "retraction_event_id": event["event_id"], "reason": reason[:1000]}
+
+    def retractions(self) -> List[Dict[str, Any]]:
+        self.scan_new_events()
+        rows = self.conn.execute(
+            """SELECT r.target_event_id, e.event_type AS target_event_type, r.reason, r.retracted_at, r.retraction_event_id
+               FROM retractions r LEFT JOIN events e ON e.event_id = r.target_event_id ORDER BY r.retracted_at""").fetchall()
+        return [dict(r) for r in rows]
 
     # ---------- environment capability profiles ----------
     def publish_environment_profile(self, capabilities: Dict[str, Any], *, session_id: Optional[str] = None,
@@ -689,6 +920,7 @@ class AWAVault:
             "events": self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0],
             "runs": self.conn.execute("SELECT COUNT(*) FROM run_state").fetchone()[0],
             "pending": self.conn.execute("SELECT COUNT(*) FROM run_state WHERE status='OPEN'").fetchone()[0],
+            "retracted": self.conn.execute("SELECT COUNT(*) FROM retractions").fetchone()[0],
         }
 
 

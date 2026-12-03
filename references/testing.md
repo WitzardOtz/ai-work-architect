@@ -15,7 +15,9 @@ Minimum checks:
 7. `compact` generates indexes;
 8. delete local cache and `rebuild-cache`; reconstructed state must match;
 9. two distinct environments can write different immutable events to the same shared Vault;
-10. query-context returns compact evidence, not the whole Vault.
+10. query-context returns compact evidence, not the whole Vault;
+11. `validate-event` accepts an event file written by each environment, and both environments report the same SHA-256 for it;
+12. after `retract` on a test event, `env-list`, `pending` and `compact` no longer show it and the original file is unchanged.
 
 Real validation should include:
 
@@ -27,7 +29,7 @@ Prefer 5–10 real runs before redesigning the architecture again, unless a bloc
 
 ## Package self-check
 
-Before publishing a change, run `python tests/package_check.py` from the skill folder. It checks the skill frontmatter, local Markdown links, paired English/Italian coverage, version consistency across code, manifest and documentation, and the absence of private paths. It verifies structure only.
+Before publishing a change, run `python tests/package_check.py` from the skill folder. It checks the skill frontmatter, local Markdown links, paired English/Italian coverage, version consistency across code, manifest and documentation, and the absence of private paths. It verifies structure only. It also checks that `schemas/event.schema.json` matches the event types and outcomes in the code.
 
 ## Optional improvement experiments
 

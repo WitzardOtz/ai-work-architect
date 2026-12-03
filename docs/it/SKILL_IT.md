@@ -9,7 +9,7 @@ description: >-
 
 [English](../../SKILL.md) | [Italiano](SKILL_IT.md)
 
-Versione: 0.6.1
+Versione: 0.6.2
 
 ## Missione
 
@@ -272,7 +272,7 @@ Ogni uso sostanziale deve creare un evento compatto `run.started` quando la pers
 - `pattern.observed`
 - `environment.profile_published`
 
-Gli eventi sono immutabili. Lo stato corrente di esecuzioni, progetti e registri è una **proiezione** derivata dagli eventi.
+Gli eventi sono immutabili. Lo stato corrente di esecuzioni, progetti e registri è una **proiezione** derivata dagli eventi. Per escludere da tutte le viste un evento di prova o sbagliato, scrivere un evento `event.retracted` con il consenso dell'utente (comando CLI `retract`); non modificare né cancellare mai i file di evento. Chi scrive senza la CLI costruisce gli eventi seguendo `schemas/event.schema.json` e li controlla con `validate-event`. Vedere `references/persistence.md`.
 
 Tenere distinta `recommended_configuration` da `actual_configuration`.
 

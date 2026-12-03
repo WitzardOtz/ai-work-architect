@@ -1,4 +1,4 @@
-# AI Work Architect v0.6.1
+# AI Work Architect v0.6.2
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -21,7 +21,12 @@ Il wizard aziendale è una guida conversazionale seguita dall'agente host, non u
 
 AWA controlla la configurazione esistente e guida nella scelta di persistenza locale o condivisa quando necessario. Google Drive è opzionale. L'agente verifica l'adattatore disponibile, segnala limiti di accesso e riprende il task. I profili funzionanti vengono riutilizzati senza ripetere il setup. Vedere [configurazione iniziale](docs/it/references/first-run-setup.md).
 
-## Ultima versione — v0.6.1, 19 novembre 2026
+## Ultima versione — v0.6.2, 3 dicembre 2026
+
+- Un ritiro esclude da tutte le viste un evento di prova o sbagliato, senza modificare né cancellare il file nel Vault (`retract`). Gli agenti cloud possono controllare gli eventi che scrivono con il nuovo [schema pubblico degli eventi](schemas/event.schema.json) tramite `validate-event`. Vedere [persistenza](docs/it/references/persistence.md).
+- Nuovo profilo d'ambiente per [OpenAI dots](docs/it/environments/dots.md).
+
+### v0.6.1, 19 novembre 2026
 
 - Pacchetti pronti per ogni ambiente, allegati a ogni versione pubblicata: uno per Codex, con un manifest che mostra la versione giusta, e uno per Claude, Claude Code, Antigravity e altri agenti. Vedere [Ottenere la skill](#ottenere-la-skill).
 
@@ -249,9 +254,9 @@ python tests/package_check.py
 Risultati attesi:
 
 ```text
-AWA v0.6.1 smoke test: PASS
-AWA v0.6.1 regression test: PASS
-AWA v0.6.1 package check: PASS
+AWA v0.6.2 smoke test: PASS
+AWA v0.6.2 regression test: PASS
+AWA v0.6.2 package check: PASS
 ```
 
 I primi due esercitano il runtime in cartelle temporanee. Il terzo controlla la struttura del pacchetto: metadati iniziali, link locali, coppie linguistiche e coerenza della versione.

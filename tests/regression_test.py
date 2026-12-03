@@ -143,7 +143,143 @@ def main():
         events = list((base / "vault").rglob("events/**/*.json")) if (base / "vault").exists() else []
         check(events == [], "rejected CLI commands write no events")
 
+    retraction_checks()
+    validation_checks()
     print(f"AWA v{VERSION} regression test: PASS")
+
+
+def projection_snapshot(v):
+    return {
+        "runs": [dict(r) for r in v.conn.execute("SELECT * FROM run_state ORDER BY run_id")],
+        "profiles": [dict(r) for r in v.conn.execute("SELECT * FROM environment_profiles ORDER BY environment_key")],
+        "observations": [dict(r) for r in v.conn.execute("SELECT * FROM resource_observations ORDER BY observation_id")],
+        "retractions": [dict(r) for r in v.conn.execute("SELECT * FROM retractions ORDER BY target_event_id")],
+    }
+
+
+def retraction_checks():
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td)
+        vault = base / "vault"
+        cfg = AWAConfig(mode="LOCAL", vault_root=str(vault), device_id="PC-R", environment_id="real-env",
+                        config_path=base / "r.json", cache_db=str(base / "r.db"))
+        v = AWAVault(cfg)
+        try:
+            v.publish_environment_profile({"python": {"status": "AVAILABLE"}})
+            # A test profile written by another writer, as a cloud agent would.
+            fake = v.write_event("environment.profile_published", environment="synthetic-test", device_id="synthetic",
+                                 summary="interop test", payload={"environment_key": "synthetic__synthetic-test",
+                                                                  "capabilities": {}})
+            kept = v.start_run(project_id="RET", task_family="research", description="Run that stays")
+            v.close_run(kept["run_id"], outcome="FIRST_PASS_ACCEPTED")
+            reopened = v.start_run(project_id="RET", task_family="research", description="Close recorded by mistake")
+            wrong_close = v.close_run(reopened["run_id"], outcome="FAILED")
+            gone = v.start_run(project_id="RET", task_family="research", description="Test run")
+            obs = v.observe_capability(resource_id="model-x", task_family="research", capability="reasoning",
+                                       assessment="STRONG", confidence="LOW", evidence_type="test")
+            files_before = {p: p.read_bytes() for p in (vault / "events").rglob("*.json")}
+
+            check(len(v.environment_profiles()) == 2, "test profile visible before retraction")
+            for target in (fake["event_id"], wrong_close["event_id"], gone["event_id"], obs["event_id"]):
+                result = v.retract(target, reason="interoperability test, not real evidence")
+                check(result["already_retracted"] is False, "retraction written")
+            keys = {e["environment_key"] for e in v.environment_profiles()}
+            check(keys == {"PC-R__real-env"}, "retracted profile leaves every view")
+            states = {r["run_id"]: r for r in (dict(x) for x in v.conn.execute("SELECT * FROM run_state"))}
+            check(states[kept["run_id"]]["status"] == "CLOSED", "untouched run keeps its state")
+            check(states[reopened["run_id"]]["status"] == "OPEN", "retracted close reopens the run")
+            check(gone["run_id"] not in states, "retracted run.started removes the run")
+            check(v.query_context(task_family="research")["resource_observations"] == [], "retracted observation hidden")
+            check(all(p.read_bytes() == raw for p, raw in files_before.items()), "retraction never changes original files")
+            check(v.status()["retracted"] == 4 and len(v.retractions()) == 4, "retractions listed")
+            check(v.retract(fake["event_id"], reason="again")["already_retracted"] is True, "retraction is idempotent")
+            for bad, message in (((v.retractions()[0]["retraction_event_id"],), "retracting a retraction"),
+                                 (("01ABCDEFGHJKMNPQRSTVWXYZ00",), "retracting an unknown event")):
+                try:
+                    v.retract(*bad, reason="x")
+                    check(False, f"{message} must fail")
+                except ValueError:
+                    pass
+            try:
+                v.retract(obs["event_id"], reason="  ")
+                check(False, "empty reason must fail")
+            except ValueError:
+                pass
+            expected = projection_snapshot(v)
+            v.compact()
+            check(not any(e["environment_key"].startswith("synthetic") for e in
+                          json.loads((vault / "index" / "environments.json").read_text(encoding="utf-8"))),
+                  "compact index excludes retracted profile")
+        finally:
+            v.close()
+
+        # Same result whatever the arrival order, including retractions before their targets.
+        paths = sorted((vault / "events").rglob("*.json"))
+        retraction_first = sorted(paths, key=lambda p: "event.retracted" not in p.name)
+        for label, ordering in (("reverse", list(reversed(paths))), ("retractions-first", retraction_first)):
+            other = AWAVault(AWAConfig(mode="LOCAL", vault_root=str(vault), device_id="PC-R", environment_id="real-env",
+                                       config_path=base / f"{label}.json", cache_db=str(base / f"{label}.db")))
+            try:
+                other.conn.execute("DELETE FROM seen_files"); other.conn.commit()
+                for path in ordering:
+                    other._ingest_file(path)
+                check(projection_snapshot(other) == expected, f"retractions independent of arrival order ({label})")
+                other.rebuild_cache()
+                check(projection_snapshot(other) == expected, f"rebuild reproduces retractions ({label})")
+            finally:
+                other.close()
+
+
+def validation_checks():
+    from awa_vault import check_event_file, validate_event
+    example = json.loads((ROOT / "templates" / "event.example.json").read_text(encoding="utf-8"))
+    check(validate_event(example) == [], f"template event is valid: {validate_event(example)}")
+    bad = dict(example, event_id="01EXAMPLEULID00000000000000", occurred_at="2026-09-26 00:00", extra=1)
+    problems = " | ".join(validate_event(bad))
+    for needle in ("event_id", "occurred_at", "unknown header fields"):
+        check(needle in problems, f"validator reports {needle}")
+    retraction = dict(example, event_type="event.retracted", run_id=None, payload={"target_event_id": example["event_id"], "reason": "r"})
+    check(any("itself" in e for e in validate_event(retraction)), "self-retraction rejected")
+    check(any("reserved" in e for e in validate_event(dict(example, event_type="project.updated"))), "reserved type rejected")
+
+    cli = [sys.executable, str(SCRIPTS / "awa_cli.py")]
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td)
+        env = dict(os.environ, AWA_CONFIG_PATH=str(base / "missing" / "config.json"))
+        good = base / "events" / "2026" / "09" / f"{example['event_id']}__run.started__{example['run_id']}__EXAMPLE_PROJECT__antigravity-local.json"
+        good.parent.mkdir(parents=True)
+        good.write_text(json.dumps(example), encoding="utf-8")
+        p = subprocess.run(cli + ["validate-event", str(good)], capture_output=True, text=True, env=env)
+        out = json.loads(p.stdout)
+        check(p.returncode == 0 and out["valid"] and len(out["sha256"]) == 64, "validate-event works without configuration")
+        check(check_event_file(good)["bytes"] == good.stat().st_size, "size reported")
+        misplaced = base / "events" / "2026" / "10" / good.name
+        misplaced.parent.mkdir(parents=True)
+        misplaced.write_bytes(good.read_bytes())
+        renamed = good.parent / "event.json"
+        renamed.write_bytes(good.read_bytes())
+        broken = good.parent / "broken.json"
+        broken.write_text("{broken", encoding="utf-8")
+        p = subprocess.run(cli + ["validate-event", str(misplaced), str(renamed), str(broken)], capture_output=True, text=True, env=env)
+        out = json.loads(p.stdout)
+        check(p.returncode == 1 and not any(r["valid"] for r in out), "invalid files reported with exit code 1")
+        check("2026/10" in out[0]["errors"][0] and "start with" in out[1]["errors"][0], "location and name problems explained")
+
+        cfg = AWAConfig(mode="LOCAL", vault_root=str(base / "vault"), device_id="PC-V", environment_id="validate",
+                        config_path=base / "v.json", cache_db=str(base / "v.db"))
+        v = AWAVault(cfg)
+        try:
+            for kwargs in ({"event_type": "project.updated"}, {"event_type": "run.started", "run_id": "R_BAD"},
+                           {"event_type": "capability.observed", "payload": {"resource_id": "x"}}):
+                etype = kwargs.pop("event_type")
+                try:
+                    v.write_event(etype, **kwargs)
+                    check(False, f"invalid {etype} must not be written")
+                except ValueError:
+                    pass
+            check(not list((base / "vault" / "events").rglob("*.json")), "invalid events leave no file")
+        finally:
+            v.close()
 
 
 if __name__ == "__main__":

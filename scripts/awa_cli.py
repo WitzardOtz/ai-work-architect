@@ -8,7 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict
 
-from awa_vault import AWAConfig, AWAVault, VERSION, default_config_path, default_local_vault, detect_local_capabilities
+from awa_vault import (AWAConfig, AWAVault, VERSION, check_event_file, default_config_path, default_local_vault,
+                       detect_local_capabilities)
 
 
 def emit(obj: Any) -> None:
@@ -124,6 +125,15 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--metrics")
     x.add_argument("--notes")
 
+    x = sub.add_parser("retract", help="Exclude one event from every view by writing a retraction event")
+    x.add_argument("event_id", help="event_id (ULID) of the event to retract")
+    x.add_argument("--reason", required=True)
+
+    sub.add_parser("retracted", help="List retracted events")
+
+    x = sub.add_parser("validate-event", help="Check event files against the event schema; needs no configuration")
+    x.add_argument("files", nargs="+")
+
     x = sub.add_parser("query-context")
     x.add_argument("--task-family")
     x.add_argument("--capability")
@@ -151,6 +161,13 @@ def main() -> None:
 
 def run(args: argparse.Namespace) -> None:
     cfg_path = Path(args.config) if args.config else default_config_path()
+
+    if args.cmd == "validate-event":
+        results = [check_event_file(Path(f)) for f in args.files]
+        emit(results if len(results) > 1 else results[0])
+        if not all(r["valid"] for r in results):
+            raise SystemExit(1)
+        return
 
     if args.cmd in {"init-local", "init-shared"}:
         mode = "LOCAL" if args.cmd == "init-local" else "SHARED_GOOGLE_DRIVE"
@@ -216,6 +233,10 @@ def run(args: argparse.Namespace) -> None:
         elif args.cmd == "observe-pattern":
             emit(vault.observe_pattern(pattern_id=args.pattern_id, version=args.version, task_family=args.task_family,
                                        outcome=args.outcome, metrics=parse_json_arg(args.metrics), notes=args.notes))
+        elif args.cmd == "retract":
+            emit(vault.retract(args.event_id, reason=args.reason))
+        elif args.cmd == "retracted":
+            emit(vault.retractions())
         elif args.cmd == "query-context":
             emit(vault.query_context(task_family=args.task_family, capability=args.capability,
                                      current_environment_only=args.current_environment_only, limit=args.limit))

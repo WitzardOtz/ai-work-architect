@@ -2,6 +2,15 @@
 
 [English](../../CHANGELOG.md) | [Italiano](CHANGELOG.md)
 
+## 0.6.2 — 3 dicembre 2026
+
+- Aggiungere l'evento `event.retracted` e i comandi CLI `retract` e `retracted`. Un ritiro esclude un evento di prova o sbagliato da tutte le viste (stato delle esecuzioni, profili d'ambiente, osservazioni, indici) senza modificarne o cancellarne il file. Sta nel Vault, quindi lo applica ogni ambiente, e dà lo stesso risultato qualunque sia l'ordine di arrivo dei file. Ritirare `run.started` elimina l'esecuzione; ritirare `run.closed` la riapre.
+- Aggiungere `schemas/event.schema.json`, lo schema pubblico di un evento del Vault, e il comando CLI `validate-event`, che controlla i file di evento rispetto allo schema, compresi nome del file e cartella mensile, e riporta dimensione e SHA-256. Non richiede configurazione, quindi possono usarlo gli agenti cloud che scrivono eventi tramite un connettore Drive.
+- La CLI ora controlla ogni evento rispetto allo schema prima di scriverlo; gli eventi non validi non lasciano alcun file.
+- Indicazioni per gli adattatori cloud: verificare prima del caricamento, rileggere e confrontare l'hash, evitare scritture doppie dopo un caricamento dall'esito incerto, creare cartelle mensili solo se autorizzati ed elencare direttamente le cartelle quando la ricerca non restituisce nulla.
+- Aggiungere un profilo d'ambiente per OpenAI dots, basato su un test di interoperabilità.
+- La cache degli eventi viene ricostruita automaticamente al primo uso (versione della cache 0.6). I file di evento e la versione 1.0 dello schema non cambiano. Le versioni precedenti alla 0.6.2 leggono senza errori i Vault che contengono ritiri, ma continuano a mostrare gli eventi ritirati.
+
 ## 0.6.1 — 19 novembre 2026
 
 - Aggiungere `scripts/build_release.py`, che crea due pacchetti installabili per ogni versione: `ai-work-architect-skill.zip` (cartella della skill per Claude, Claude Code, Antigravity e altri agenti) e `ai-work-architect-codex-plugin.zip` (struttura di plugin per Codex con `.codex-plugin/plugin.json`, così Codex mostra la versione giusta). Sono inclusi solo i file del pacchetto.

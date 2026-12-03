@@ -1,4 +1,4 @@
-# AI Work Architect v0.6.1
+# AI Work Architect v0.6.2
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -23,7 +23,12 @@ The company wizard is conversational guidance followed by the host agent, not a 
 
 At first use, AWA checks for existing configuration and guides you through local or shared persistence when needed. Google Drive is optional. The agent verifies the available storage adapter, reports any access limitations, and resumes your task. Existing healthy profiles are reused without repeating setup. See [guided setup](references/first-run-setup.md).
 
-## Latest release — v0.6.1, 19 November 2026
+## Latest release — v0.6.2, 3 December 2026
+
+- Take a test or mistaken event out of every view with a retraction, without editing or deleting the Vault file (`retract`). Cloud agents can check the events they write against the new public [event schema](schemas/event.schema.json) with `validate-event`. See [persistence](references/persistence.md).
+- New environment profile for [OpenAI dots](environments/dots.md).
+
+### v0.6.1, 19 November 2026
 
 - Ready-made packages for each environment, attached to every release: one for Codex, with a manifest that shows the right version, and one for Claude, Claude Code, Antigravity and other agents. See [Get the skill](#get-the-skill).
 
@@ -252,9 +257,9 @@ python tests/package_check.py
 Expected:
 
 ```text
-AWA v0.6.1 smoke test: PASS
-AWA v0.6.1 regression test: PASS
-AWA v0.6.1 package check: PASS
+AWA v0.6.2 smoke test: PASS
+AWA v0.6.2 regression test: PASS
+AWA v0.6.2 package check: PASS
 ```
 
 The first two exercise the runtime in temporary folders. The third checks the package structure: frontmatter, local links, language pairs and version consistency.

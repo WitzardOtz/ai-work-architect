@@ -9,7 +9,7 @@ description: >-
 
 [English](SKILL.md) | [Italiano](docs/it/SKILL_IT.md)
 
-Version: 0.6.1
+Version: 0.6.2
 
 ## Mission
 
@@ -276,7 +276,7 @@ Every substantive invocation should create a compact `run.started` event when pe
 - `pattern.observed`
 - `environment.profile_published`
 
-Events are immutable. Current run/project/registry state is a **projection** derived from events.
+Events are immutable. Current run/project/registry state is a **projection** derived from events. To take a test or mistaken event out of every view, write an `event.retracted` event with the user's consent (CLI `retract`); never edit or delete event files. Writers without the CLI build events following `schemas/event.schema.json` and check them with `validate-event`. See `references/persistence.md`.
 
 Keep `recommended_configuration` separate from `actual_configuration`.
 

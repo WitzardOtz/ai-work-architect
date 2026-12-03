@@ -36,7 +36,7 @@ PLUGIN_ZIP = "ai-work-architect-codex-plugin.zip"
 INCLUDE = [
     "SKILL.md", "MANIFEST.json", "LICENSE", "README.md", "README_IT.md", "USER_GUIDE_EN.md",
     "USER_GUIDE_IT.md", "CHANGELOG.md", "SOURCES.md", "AGENTS.md",
-    "docs", "environments", "references", "scripts", "templates", "tests",
+    "docs", "environments", "references", "schemas", "scripts", "templates", "tests",
 ]
 SKIP_PARTS = {"__pycache__", ".git", ".github", "dist"}
 SKIP_SUFFIXES = {".pyc", ".pyo", ".db", ".db-shm", ".db-wal", ".zip"}
