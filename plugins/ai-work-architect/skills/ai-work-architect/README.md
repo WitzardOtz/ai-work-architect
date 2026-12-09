@@ -23,6 +23,13 @@ The company wizard is conversational guidance followed by the host agent, not a 
 
 At first use, AWA checks for existing configuration and guides you through local or shared persistence when needed. Google Drive is optional. The agent verifies the available storage adapter, reports any access limitations, and resumes your task. Existing healthy profiles are reused without repeating setup. See [guided setup](references/first-run-setup.md).
 
+## Changes on `main` after v0.7.0
+
+Not yet released; the version number stays 0.7.0 and the v0.7.0 packages are unchanged.
+
+- Antigravity Desktop: native plugin installation verified on Windows 11, with a safe migration from the older skill installation. See the [Antigravity profile](environments/antigravity.md).
+- Several agents on one device can share one configuration and Vault and still record events under their own environment (`--environment-id` or `AWA_ENVIRONMENT_ID`). See [persistence](references/persistence.md).
+
 ## Latest release — v0.7.0, 9 December 2026
 
 - One repository, three plugin catalogs: a GitHub marketplace for Claude Code, the existing Codex marketplace, and a manifest for Antigravity CLI, all generated from the same skill sources. See [Get the skill](#get-the-skill).
@@ -48,8 +55,7 @@ At first use, AWA checks for existing configuration and guides you through local
 
 ## Get the skill
 
-For Antigravity CLI, clone the repository into a working directory (not the skills directory), then from its root run `agy plugin validate --strict ./plugins/ai-work-architect` and `agy plugin install ./plugins/ai-work-architect`. Check `agy plugin list --json`. To update, run `git pull` in the checkout, validate and reinstall using the commands supported by your agy version. Do not delete the Vault. Avoid duplicate skill installations. Native validation is pending.
-
+For Antigravity, install AWA as a native plugin: copy the folder `plugins/ai-work-architect/` of this repository into Antigravity's global plugins folder (`%USERPROFILE%\.gemini\config\plugins\` on Windows), restart the app and check Plugins → Installed. This is verified in Antigravity Desktop on Windows 11. If AWA was installed before as a skill, follow the migration steps first, so that two copies are never active and no link target is deleted. Procedure, updates and the Antigravity CLI: [Antigravity profile](environments/antigravity.md).
 
 Download the ready-made package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
 
@@ -59,7 +65,7 @@ Download the ready-made package for your environment from the [latest release](h
 | Codex (ChatGPT desktop app), from GitHub — recommended | no download | In Customize, open Plugins, choose Add → Add plugin marketplace, enter `WitzardOtz/ai-work-architect` as source and `main` as Git reference, then install AI Work Architect from the WitzardOtz marketplace. New versions are read from this repository, with no ZIP to upload again; if one does not appear, use the refresh button on the Plugins page. |
 | Codex, offline package | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Customize, open Plugins, choose Add and upload the ZIP. Remove a previous copy first. Codex shows the AWA version from the plugin manifest. |
 | Claude apps (claude.ai, desktop) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Upload the ZIP where the app accepts skills. |
-| Claude Code, Antigravity and other agents that read a skills folder | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Extract it into the agent's skills folder, so that you get `.../skills/ai-work-architect/SKILL.md`. Claude Code reads `~/.claude/skills/`. On the Antigravity installations observed, global skills are in `~/.gemini/config/skills/`; check the agent's skill list after a restart. |
+| Claude Code and other agents that read a skills folder (for Antigravity, prefer the native plugin above) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Extract it into the agent's skills folder, so that you get `.../skills/ai-work-architect/SKILL.md`. Claude Code reads `~/.claude/skills/`. On older Antigravity installations, global skills are in `~/.gemini/config/skills/`; do not keep a skill copy there once the plugin is installed. |
 
 Both packages contain the same complete skill: `SKILL.md` refers to files under `references/`, `templates/`, `environments/` and `scripts/`, so do not install `SKILL.md` alone. An installed copy does not update itself: install the new package after each release. The instructions need no runtime; the optional local CLI needs Python 3.9 or later and uses only the standard library.
 

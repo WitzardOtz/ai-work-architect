@@ -129,6 +129,7 @@ def claude_manifest() -> dict:
 
 def claude_marketplace() -> dict:
     return {"name": "witzardotz", "owner": {"name": "WitzardOtz"},
+            "description": "AI Work Architect plugins by WitzardOtz.",
             "plugins": [{"name": NAME, "source": f"./{PLUGIN_DIR.as_posix()}",
                          "description": claude_manifest()["description"]}]}
 
@@ -137,7 +138,9 @@ def antigravity_manifest() -> dict:
     return {"$schema": "https://antigravity.google/schemas/v1/plugin.json",
             "name": NAME, "displayName": "AI Work Architect", "version": VERSION,
             "description": "Plan and verify AI-assisted work across environments.",
-            "logo": PLUGIN_ICON}
+            "logo": PLUGIN_ICON,
+            "author": {"name": "WitzardOtz", "url": "https://github.com/WitzardOtz"},
+            "homepage": REPO, "repository": REPO, "license": "Apache-2.0"}
 
 
 def plugin_entries() -> dict:

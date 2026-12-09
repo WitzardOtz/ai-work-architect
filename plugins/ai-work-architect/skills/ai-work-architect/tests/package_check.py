@@ -209,6 +209,29 @@ def check_marketplace():
             err(f"{PLUGIN_DIR.as_posix()}/{rel}: differs from the skill; run python scripts/build_release.py --sync-plugin")
 
 
+ANTIGRAVITY_KEYS = {"$schema", "name", "displayName", "version", "description", "logo", "suggestedPrompts", "author",
+                    "homepage", "repository", "license", "keywords", "skills", "disabled", "extensions"}
+
+
+def check_antigravity_manifest():
+    """Structural rules from Google's published schema (https://antigravity.google/schemas/v1/plugin.json)."""
+    from build_release import antigravity_manifest, plugin_entries
+    m = antigravity_manifest()
+    unknown = set(m) - ANTIGRAVITY_KEYS
+    if unknown:
+        err(f"Antigravity manifest: keys not in the published schema: {sorted(unknown)}")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", str(m.get("name", ""))):
+        err("Antigravity manifest: name must use letters, digits, '-' and '_' only")
+    logo = str(m.get("logo", ""))
+    if not re.search(r"\.(png|svg|jpe?g|webp)$", logo, re.I) or logo.startswith("/") or logo not in plugin_entries():
+        err("Antigravity manifest: logo must be a relative image path inside the plugin")
+    author = m.get("author")
+    if isinstance(author, dict) and (set(author) - {"name", "email", "url"} or not str(author.get("url", "https://")).startswith("https://")):
+        err("Antigravity manifest: author takes name, email and an https url only")
+    if m.get("version") != VERSION:
+        err("Antigravity manifest: version differs from VERSION")
+
+
 def check_release_packages():
     import tempfile
     import zipfile
@@ -264,7 +287,7 @@ def check_release_packages():
 
 def main():
     for check in (check_frontmatter, check_versions, check_links, check_languages,
-                  check_entrypoint_reach, check_cli_commands, check_json_and_privacy, check_event_schema, check_marketplace,
+                  check_entrypoint_reach, check_cli_commands, check_json_and_privacy, check_event_schema, check_marketplace, check_antigravity_manifest,
                   check_release_packages):
         check()
     if errors:

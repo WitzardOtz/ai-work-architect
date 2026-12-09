@@ -253,6 +253,10 @@ def atomic_write_json(path: Path, data: Any, *, replace_existing: bool = False) 
         os.rename(tmp, path)
 
 
+ENV_ENVIRONMENT_ID = "AWA_ENVIRONMENT_ID"
+ENV_DEVICE_ID = "AWA_DEVICE_ID"
+
+
 def default_config_path() -> Path:
     return Path(os.path.expanduser(os.environ.get("AWA_CONFIG_PATH", "~/.ai-work-architect/config.json")))
 
@@ -275,6 +279,8 @@ class AWAConfig:
     config_path: Path
     cache_db: Optional[str] = None
     shared_provider: Optional[str] = None
+    # Where device_id and environment_id came from: "config", "env" or "cli".
+    identity_source: Optional[Dict[str, str]] = None
 
     @property
     def environment_key(self) -> str:
@@ -296,7 +302,36 @@ class AWAConfig:
             shared_provider=data.get("shared_provider"),
         )
 
+    def with_identity_overrides(self, *, environment_id: Optional[str] = None, device_id: Optional[str] = None,
+                                environ: Optional[Dict[str, str]] = None) -> "AWAConfig":
+        """Return a copy whose identity is overridden for this session only.
+
+        Precedence, per field: explicit argument (CLI option) > environment variable
+        (AWA_ENVIRONMENT_ID, AWA_DEVICE_ID) > configuration file. Several agents on one
+        device can then share one configuration and Vault while each records events
+        under its own environment. The copy cannot be saved, so an override never
+        rewrites the shared configuration.
+        """
+        env = os.environ if environ is None else environ
+        values = {"environment_id": self.environment_id, "device_id": self.device_id}
+        sources = {"environment_id": "config", "device_id": "config"}
+        for field, cli_value, var in (("environment_id", environment_id, ENV_ENVIRONMENT_ID),
+                                      ("device_id", device_id, ENV_DEVICE_ID)):
+            for source, value in (("cli", cli_value), ("env", env.get(var))):
+                if value is None:
+                    continue
+                value = str(value).strip()
+                if not value:
+                    raise ValueError(f"{field} override is empty ({'option' if source == 'cli' else var})")
+                values[field], sources[field] = value, source
+                break
+        return AWAConfig(mode=self.mode, vault_root=self.vault_root, device_id=values["device_id"],
+                         environment_id=values["environment_id"], config_path=self.config_path,
+                         cache_db=self.cache_db, shared_provider=self.shared_provider, identity_source=sources)
+
     def save(self) -> None:
+        if self.identity_source and any(v != "config" for v in self.identity_source.values()):
+            raise ValueError("refusing to save a configuration whose identity is overridden for this session")
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         data = {
             "schema_version": "0.4",
@@ -917,6 +952,7 @@ class AWAVault:
             "device_id": self.config.device_id,
             "environment_id": self.config.environment_id,
             "environment_key": self.config.environment_key,
+            "identity_source": self.config.identity_source or {"environment_id": "config", "device_id": "config"},
             "events": self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0],
             "runs": self.conn.execute("SELECT COUNT(*) FROM run_state").fetchone()[0],
             "pending": self.conn.execute("SELECT COUNT(*) FROM run_state WHERE status='OPEN'").fetchone()[0],

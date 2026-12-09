@@ -17,7 +17,8 @@ Minimum checks:
 9. two distinct environments can write different immutable events to the same shared Vault;
 10. query-context returns compact evidence, not the whole Vault;
 11. `validate-event` accepts an event file written by each environment, and both environments report the same SHA-256 for it;
-12. after `retract` on a test event, `env-list`, `pending` and `compact` no longer show it and the original file is unchanged.
+12. after `retract` on a test event, `env-list`, `pending` and `compact` no longer show it and the original file is unchanged;
+13. two environments on one device, sharing one configuration and Vault, record events under their own identity with `--environment-id` or `AWA_ENVIRONMENT_ID`, and the configuration file is unchanged.
 
 Real validation should include:
 

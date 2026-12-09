@@ -101,6 +101,19 @@ python scripts/awa_cli.py retracted
 - The CLI retracts only events it can already see, so wait for synchronization before retracting an event written elsewhere. Versions before 0.6.2 do not know retractions and still show the retracted event.
 - A writer without the CLI creates the retraction like any other event: `event_type` `event.retracted`, `run_id` null and a payload with `target_event_id` and `reason` (optionally `target_event_type`).
 
+## Several environments on one device
+
+One configuration file holds the Vault location, the cache and a default identity (`device_id`, `environment_id`). When several agents on the same device share it (Codex, Claude Code, Antigravity), each must still record events under its own environment. Override the identity for a call instead of creating or rewriting configurations:
+
+```text
+python scripts/awa_cli.py --environment-id antigravity-desktop status
+python scripts/awa_cli.py --environment-id antigravity-desktop probe
+```
+
+Precedence, for each of `environment_id` and `device_id`: the option before the command (`--environment-id`, `--device-id`), then the environment variable (`AWA_ENVIRONMENT_ID`, `AWA_DEVICE_ID`), then the configuration file. The override applies to every command that writes or filters events, never changes the configuration file, and cannot be empty. `status` reports the identity in use and where each value came from (`identity_source`: `cli`, `env` or `config`). Init commands ignore overrides and set the stored identity with their own options.
+
+Choose stable, descriptive identifiers (for example `antigravity-desktop`, `claude-code`, `codex-desktop`) and reuse them. Do not derive them automatically from the host: the same machine runs several agents. Events already written keep the identity they were written with; a misattributed event can be retracted and recorded again.
+
 ## Local write safety
 
 Local writers should write a `.tmp-*` file, flush/fsync it, then rename it into its unique final filename. Readers skip `.tmp-*` files.

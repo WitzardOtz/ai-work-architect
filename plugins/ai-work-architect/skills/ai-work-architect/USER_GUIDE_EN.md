@@ -12,7 +12,7 @@ In Codex, the simplest way is to add this repository as a plugin marketplace (`W
 
 For Claude Code, run `claude plugin marketplace add WitzardOtz/ai-work-architect` and `claude plugin install ai-work-architect@witzardotz`. For updates consult `claude plugin --help` and verify the installed version. Native testing is pending.
 
-For Antigravity CLI, clone the repository into a working directory (not the skills directory), then from its root run `agy plugin validate --strict ./plugins/ai-work-architect` and `agy plugin install ./plugins/ai-work-architect`. Check `agy plugin list --json`. To update, run `git pull` in the checkout, validate and reinstall using the commands supported by your agy version. Do not delete the Vault. Avoid duplicate skill installations. Native validation is pending.
+For Antigravity Desktop, copy the folder `plugins/ai-work-architect/` of the repository into Antigravity's global plugins folder (`%USERPROFILE%\.gemini\config\plugins\` on Windows), restart the app and check Plugins → Installed; this is verified on Windows 11. If AWA was installed before as a skill, migrate first so that only one copy is active. Steps, updates, the Antigravity CLI and a request you can give the Antigravity agent to do it for you: [Antigravity profile](environments/antigravity.md).
 
 Then tell the agent:
 

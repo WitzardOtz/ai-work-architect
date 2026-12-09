@@ -291,6 +291,8 @@ L'utente non deve ricordare gli ID: preferire `pending` / `close-latest` filtrat
 
 Adattatori: con Python locale e accesso al filesystem del Vault verificati, usare la CLI inclusa in `scripts/awa_cli.py` (percorso relativo alla cartella della skill; `--help` elenca i comandi). Altrimenti seguire `references/cloud-adapters.md`. Se nessuno dei due può scrivere nel Vault configurato, la persistenza della sessione è `DEGRADED`: dichiararlo.
 
+Prima di registrare eventi con la CLI, controllare `status`: `environment_id` deve indicare l'ambiente in cui si sta lavorando. Il file di configurazione può appartenere a un altro agente dello stesso dispositivo; in quel caso passare `--environment-id <questo ambiente>` prima del comando (oppure impostare `AWA_ENVIRONMENT_ID` per la sessione) invece di modificare o reinizializzare la configurazione. Non dedurre l'identificativo dal nome dell'host; chiedere all'utente se non è chiaro. Vedere `references/persistence.md`.
+
 Gli eventi delle esecuzioni non costruiscono da soli la conoscenza delle risorse. Quando un'esecuzione chiusa fornisce evidenze utilizzabili su un modello, uno strumento, una skill o uno schema, registrarle come osservazione separata; vedere `references/logging-learning.md`.
 
 Non caricare tutto il Vault/registro nel contesto. **Interrogare o indicizzare prima, poi recuperare pochi record pertinenti.**

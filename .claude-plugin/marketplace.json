@@ -3,6 +3,7 @@
   "owner": {
     "name": "WitzardOtz"
   },
+  "description": "AI Work Architect plugins by WitzardOtz.",
   "plugins": [
     {
       "name": "ai-work-architect",

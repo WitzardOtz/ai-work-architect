@@ -4,5 +4,12 @@
   "displayName": "AI Work Architect",
   "version": "0.7.0",
   "description": "Plan and verify AI-assisted work across environments.",
-  "logo": "assets/icon.svg"
+  "logo": "assets/icon.svg",
+  "author": {
+    "name": "WitzardOtz",
+    "url": "https://github.com/WitzardOtz"
+  },
+  "homepage": "https://github.com/WitzardOtz/ai-work-architect",
+  "repository": "https://github.com/WitzardOtz/ai-work-architect",
+  "license": "Apache-2.0"
 }

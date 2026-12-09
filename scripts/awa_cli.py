@@ -8,8 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict
 
-from awa_vault import (AWAConfig, AWAVault, VERSION, check_event_file, default_config_path, default_local_vault,
-                       detect_local_capabilities)
+from awa_vault import (AWAConfig, AWAVault, ENV_DEVICE_ID, ENV_ENVIRONMENT_ID, VERSION, check_event_file,
+                       default_config_path, default_local_vault, detect_local_capabilities)
 
 
 def emit(obj: Any) -> None:
@@ -33,6 +33,12 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=f"AI Work Architect CLI v{VERSION}")
     p.add_argument("--version", action="version", version=f"awa {VERSION}")
     p.add_argument("--config", help="Path to AWA config.json")
+    p.add_argument("--environment-id", dest="override_environment_id",
+                   help=f"Environment that records events in this call, instead of the configured one "
+                        f"(also {ENV_ENVIRONMENT_ID}); the configuration file is not changed")
+    p.add_argument("--device-id", dest="override_device_id",
+                   help=f"Device that records events in this call, instead of the configured one "
+                        f"(also {ENV_DEVICE_ID}); the configuration file is not changed")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     x = sub.add_parser("init-local", help="Initialize single-device local persistence")
@@ -170,6 +176,9 @@ def run(args: argparse.Namespace) -> None:
         return
 
     if args.cmd in {"init-local", "init-shared"}:
+        if args.override_environment_id or args.override_device_id:
+            raise ValueError(f"{args.cmd} sets the identity with its own --device-id and --environment-id "
+                             "placed after the command name")
         mode = "LOCAL" if args.cmd == "init-local" else "SHARED_GOOGLE_DRIVE"
         cfg = AWAConfig(
             mode=mode,
@@ -190,7 +199,8 @@ def run(args: argparse.Namespace) -> None:
             v.close()
         return
 
-    cfg = load_config(str(cfg_path))
+    cfg = load_config(str(cfg_path)).with_identity_overrides(
+        environment_id=args.override_environment_id, device_id=args.override_device_id)
     vault = AWAVault(cfg)
     try:
         if args.cmd == "status":

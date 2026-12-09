@@ -101,6 +101,19 @@ python scripts/awa_cli.py retracted
 - La CLI ritira solo eventi che vede già: per un evento scritto altrove, attendere la sincronizzazione. Le versioni precedenti alla 0.6.2 non conoscono i ritiri e continuano a mostrare l'evento ritirato.
 - Chi scrive senza la CLI crea il ritiro come qualsiasi altro evento: `event_type` `event.retracted`, `run_id` null e un payload con `target_event_id` e `reason` (facoltativo `target_event_type`).
 
+## Più ambienti sullo stesso dispositivo
+
+Un file di configurazione contiene la posizione del Vault, la cache e un'identità predefinita (`device_id`, `environment_id`). Quando più agenti dello stesso dispositivo lo condividono (Codex, Claude Code, Antigravity), ciascuno deve comunque registrare gli eventi con il proprio ambiente. Sostituire l'identità per la singola chiamata invece di creare o riscrivere configurazioni:
+
+```text
+python scripts/awa_cli.py --environment-id antigravity-desktop status
+python scripts/awa_cli.py --environment-id antigravity-desktop probe
+```
+
+Precedenza, per `environment_id` e per `device_id`: l'opzione prima del comando (`--environment-id`, `--device-id`), poi la variabile d'ambiente (`AWA_ENVIRONMENT_ID`, `AWA_DEVICE_ID`), poi il file di configurazione. La sostituzione vale per tutti i comandi che scrivono o filtrano eventi, non modifica mai il file di configurazione e non può essere vuota. `status` riporta l'identità in uso e la provenienza di ciascun valore (`identity_source`: `cli`, `env` o `config`). I comandi init ignorano le sostituzioni e impostano l'identità salvata con le proprie opzioni.
+
+Scegliere identificativi stabili e descrittivi (per esempio `antigravity-desktop`, `claude-code`, `codex-desktop`) e riutilizzarli. Non ricavarli automaticamente dall'host: sulla stessa macchina girano più agenti. Gli eventi già scritti conservano l'identità con cui sono stati scritti; un evento attribuito male può essere ritirato e registrato di nuovo.
+
 ## Sicurezza delle scritture locali
 
 Scrivere un file `.tmp-*`, eseguire flush/fsync, quindi rinominarlo nel nome finale univoco. I lettori ignorano `.tmp-*`.

@@ -38,7 +38,7 @@ Se esiste già un Vault AWA, riutilizzarlo consultando solo i metadati necessari
 python scripts/awa_cli.py init-shared --device-id MY-PC --environment-id local-agent --vault "G:/My Drive/AWA"
 ```
 
-I comandi init sovrascrivono la configurazione selezionata. Non usarli su un profilo esistente salvo richiesta di modifica dell'utente. Usare un percorso `--config` distinto per un profilo intenzionalmente separato; questo non costituisce migrazione degli eventi esistenti.
+I comandi init sovrascrivono la configurazione selezionata. Non usarli su un profilo esistente salvo richiesta di modifica dell'utente. Usare un percorso `--config` distinto per un profilo intenzionalmente separato; questo non costituisce migrazione degli eventi esistenti. Se la configurazione esistente porta soltanto l'identità di un altro agente dello stesso dispositivo, mantenerla e passare `--environment-id` per questo ambiente (vedere [persistence.md](persistence.md)).
 
 ### Ambienti cloud o con soli connettori
 

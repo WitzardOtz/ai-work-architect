@@ -145,6 +145,7 @@ def main():
 
     retraction_checks()
     validation_checks()
+    identity_checks()
     print(f"AWA v{VERSION} regression test: PASS")
 
 
@@ -228,6 +229,98 @@ def retraction_checks():
                 check(projection_snapshot(other) == expected, f"rebuild reproduces retractions ({label})")
             finally:
                 other.close()
+
+
+def identity_checks():
+    """Several environments on one device share one configuration and Vault without misattribution."""
+    cli = [sys.executable, str(SCRIPTS / "awa_cli.py")]
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td)
+        vault = base / "shared" / "AWA"
+        # An older-style configuration: only the fields earlier versions wrote.
+        cfg_path = base / "config.json"
+        cfg_path.write_text(json.dumps({"schema_version": "0.4", "mode": "SHARED_GOOGLE_DRIVE", "vault_root": str(vault),
+                                        "device_id": "PC-1", "environment_id": "codex-desktop",
+                                        "cache_db": str(base / "cache.db"), "shared_provider": "GOOGLE_DRIVE"}),
+                            encoding="utf-8")
+        original_config = cfg_path.read_bytes()
+        clean = {k: v for k, v in os.environ.items() if k not in ("AWA_ENVIRONMENT_ID", "AWA_DEVICE_ID")}
+
+        def run(args, env_extra=None, expect=0):
+            env = dict(clean, AWA_CONFIG_PATH=str(cfg_path), **(env_extra or {}))
+            p = subprocess.run(cli + args, capture_output=True, text=True, env=env)
+            check(p.returncode == expect, f"{args}: exit {p.returncode}, stderr {p.stderr.strip()}")
+            check("Traceback" not in p.stderr, f"{args}: traceback")
+            return json.loads(p.stdout) if expect == 0 and p.stdout.strip() else None
+
+        def new_events(before):
+            files = set((vault / "events").rglob("*.json")) if (vault / "events").exists() else set()
+            return [json.loads(f.read_text(encoding="utf-8")) for f in sorted(files - before)]
+
+        def snapshot():
+            return set((vault / "events").rglob("*.json")) if (vault / "events").exists() else set()
+
+        # No override: the configured identity, reported as such.
+        status = run(["status"])
+        check(status["environment_id"] == "codex-desktop" and status["identity_source"]["environment_id"] == "config",
+              "configured identity without override")
+
+        # Option, environment variable, and option over environment variable.
+        before = snapshot()
+        run(["--environment-id", "antigravity-desktop", "probe"])
+        run(["probe"], {"AWA_ENVIRONMENT_ID": "claude-code"})
+        run(["--environment-id", "claude-desktop", "probe"], {"AWA_ENVIRONMENT_ID": "ignored-by-option"})
+        envs = sorted(e["environment"] for e in new_events(before))
+        check(envs == ["antigravity-desktop", "claude-code", "claude-desktop"], f"probe attribution {envs}")
+        status = run(["status"], {"AWA_ENVIRONMENT_ID": "claude-code", "AWA_DEVICE_ID": "PC-2"})
+        check(status["environment_key"] == "PC-2__claude-code" and status["identity_source"] == {"environment_id": "env", "device_id": "env"},
+              "status reports overridden identity and its source")
+
+        # Every command that writes events uses the session identity.
+        before = snapshot()
+        flag = ["--environment-id", "antigravity-desktop"]
+        rid = run(flag + ["run-start", "--project-id", "ID", "--task-family", "research", "--description", "Attribution"])["run_id"]
+        run(flag + ["run-recommend", rid, "--json", "{}"])
+        run(flag + ["run-execution", rid, "--json", "{}"])
+        run(flag + ["run-reroute", rid, "--json", "{}"])
+        obs = run(flag + ["observe-capability", "--resource-id", "m", "--capability", "c", "--assessment", "ok",
+                          "--confidence", "LOW", "--evidence-type", "test"])
+        run(flag + ["observe-skill", "--skill-id", "s", "--version", "1", "--outcome", "ok"])
+        run(flag + ["observe-pattern", "--pattern-id", "p", "--version", "1", "--outcome", "ok"])
+        run(flag + ["retract", obs["event_id"], "--reason", "test observation"])
+        run(flag + ["close-latest", "--project-id", "ID", "--outcome", "OUTCOME_UNKNOWN"])
+        written = new_events(before)
+        check(len(written) == 9, f"nine events written, got {len(written)}")
+        check(all(e["environment"] == "antigravity-desktop" and e["device_id"] == "PC-1" for e in written),
+              "every event-writing command records the overridden environment")
+        keys = {e["payload"].get("environment_key") for e in written if "environment_key" in e["payload"]}
+        check(keys == {"PC-1__antigravity-desktop"}, f"observation environment keys {keys}")
+        rid2 = run(["run-start", "--project-id", "ID2", "--description", "Codex run"])["run_id"]
+        run(["run-close", rid2, "--outcome", "FIRST_PASS_ACCEPTED"], {"AWA_ENVIRONMENT_ID": "claude-code"})
+        runs = {r["run_id"]: r for r in run(["query-context", "--limit", "20"])["relevant_runs"]}
+        check(runs[rid]["environment"] == "antigravity-desktop" and runs[rid2]["environment"] == "codex-desktop",
+              "runs keep the environment that started them")
+        mine = run(flag + ["query-context", "--current-environment-only", "--limit", "20"])["relevant_runs"]
+        check([r["run_id"] for r in mine] == [rid], "current-environment filter follows the override")
+        profiles = {p["environment_key"] for p in run(["env-list"])}
+        check({"PC-1__antigravity-desktop", "PC-1__claude-code", "PC-1__claude-desktop"} <= profiles,
+              f"separate profiles per environment {profiles}")
+
+        # Overrides never change the shared configuration; bad overrides are refused.
+        check(cfg_path.read_bytes() == original_config, "configuration file unchanged by overrides")
+        before = snapshot()
+        run(["--environment-id", "  ", "probe"], expect=2)
+        run(["probe"], {"AWA_ENVIRONMENT_ID": ""}, expect=2)
+        run(["--environment-id", "x", "init-local", "--device-id", "D", "--environment-id", "E", "--vault", str(base / "v2")], expect=2)
+        check(new_events(before) == [] and cfg_path.read_bytes() == original_config, "refused overrides write nothing")
+        cfg = AWAConfig.load(cfg_path).with_identity_overrides(environment_id="other", environ={})
+        try:
+            cfg.save()
+            check(False, "an overridden configuration must not be saved")
+        except ValueError:
+            pass
+        check(AWAConfig.load(cfg_path).with_identity_overrides(environ={}).identity_source ==
+              {"environment_id": "config", "device_id": "config"}, "no override keeps configured identity")
 
 
 def validation_checks():
