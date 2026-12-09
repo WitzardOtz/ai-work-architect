@@ -21,7 +21,12 @@ Il wizard aziendale è una guida conversazionale seguita dall'agente host, non u
 
 AWA controlla la configurazione esistente e guida nella scelta di persistenza locale o condivisa quando necessario. Google Drive è opzionale. L'agente verifica l'adattatore disponibile, segnala limiti di accesso e riprende il task. I profili funzionanti vengono riutilizzati senza ripetere il setup. Vedere [configurazione iniziale](docs/it/references/first-run-setup.md).
 
-## Ultima versione — v0.6.2, 3 dicembre 2026
+## Ultima versione — v0.7.0, 9 dicembre 2026
+
+- Un solo repository, tre cataloghi di plugin: un marketplace GitHub per Claude Code, il marketplace Codex già esistente e un manifest per Antigravity CLI, tutti generati dagli stessi file della skill. Vedere [Ottenere la skill](#ottenere-la-skill).
+- L'installazione da GitHub è verificata nell'app desktop di Codex; le installazioni in Claude Code e Antigravity non sono ancora state provate nei client reali.
+
+### v0.6.2, 3 dicembre 2026
 
 - Un ritiro esclude da tutte le viste un evento di prova o sbagliato, senza modificare né cancellare il file nel Vault (`retract`). Gli agenti cloud possono controllare gli eventi che scrivono con il nuovo [schema pubblico degli eventi](schemas/event.schema.json) tramite `validate-event`. Vedere [persistenza](docs/it/references/persistence.md).
 - Nuovo profilo d'ambiente per [OpenAI dots](docs/it/environments/dots.md).
@@ -47,7 +52,7 @@ Scaricare il pacchetto pronto per il proprio ambiente dall'[ultima versione pubb
 
 | Ambiente | Pacchetto | Come installare |
 |---|---|---|
-| Claude Code, marketplace GitHub | nessun download | Dopo il rilascio: `claude plugin marketplace add WitzardOtz/ai-work-architect`, poi `claude plugin install ai-work-architect@witzardotz`. Validazione nativa ancora da eseguire. |
+| Claude Code, marketplace GitHub | nessun download | `claude plugin marketplace add WitzardOtz/ai-work-architect`, poi `claude plugin install ai-work-architect@witzardotz`. Validazione nativa ancora da eseguire. |
 | Codex (app desktop di ChatGPT), da GitHub — consigliato | nessun download | In Personalizza aprire Plugin, scegliere Aggiungi → Aggiungi marketplace di plugin, inserire `WitzardOtz/ai-work-architect` come origine e `main` come riferimento Git, poi installare AI Work Architect dal marketplace WitzardOtz. Le nuove versioni vengono lette da questo repository, senza ricaricare ZIP; se una non compare, usare il pulsante di aggiornamento nella pagina Plugin. |
 | Codex, pacchetto offline | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Personalizza aprire Plugin, scegliere Aggiungi e caricare lo ZIP. Rimuovere prima un'eventuale copia precedente. Codex mostra la versione di AWA letta dal manifest del plugin. |
 | App Claude (claude.ai, desktop) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Caricare lo ZIP dove l'app accetta le skill. |

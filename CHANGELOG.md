@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) | [Italiano](docs/it/CHANGELOG.md)
 
-## 0.7.0 — release candidate
+## 0.7.0 — 2026-12-09
 
 - Add Antigravity manifest and local validation/installation procedure; native testing pending.
 

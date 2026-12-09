@@ -2,7 +2,7 @@
 
 [English](../../CHANGELOG.md) | [Italiano](CHANGELOG.md)
 
-## 0.7.0 — candidata al rilascio
+## 0.7.0 — 9 dicembre 2026
 
 - Aggiungere manifest Antigravity e procedura di validazione/installazione locale; test nativo da eseguire.
 
