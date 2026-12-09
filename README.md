@@ -1,4 +1,4 @@
-# AI Work Architect v0.6.2
+# AI Work Architect v0.7.0
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -47,6 +47,7 @@ Download the ready-made package for your environment from the [latest release](h
 
 | Environment | Package | How to install |
 |---|---|---|
+| Claude Code, GitHub marketplace | no download | After release: `claude plugin marketplace add WitzardOtz/ai-work-architect`, then `claude plugin install ai-work-architect@witzardotz`. Native validation pending. |
 | Codex (ChatGPT desktop app), from GitHub — recommended | no download | In Customize, open Plugins, choose Add → Add plugin marketplace, enter `WitzardOtz/ai-work-architect` as source and `main` as Git reference, then install AI Work Architect from the WitzardOtz marketplace. New versions are read from this repository, with no ZIP to upload again; if one does not appear, use the refresh button on the Plugins page. |
 | Codex, offline package | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Customize, open Plugins, choose Add and upload the ZIP. Remove a previous copy first. Codex shows the AWA version from the plugin manifest. |
 | Claude apps (claude.ai, desktop) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Upload the ZIP where the app accepts skills. |
@@ -258,9 +259,9 @@ python tests/package_check.py
 Expected:
 
 ```text
-AWA v0.6.2 smoke test: PASS
-AWA v0.6.2 regression test: PASS
-AWA v0.6.2 package check: PASS
+AWA v0.7.0 smoke test: PASS
+AWA v0.7.0 regression test: PASS
+AWA v0.7.0 package check: PASS
 ```
 
 The first two exercise the runtime in temporary folders. The third checks the package structure: frontmatter, local links, language pairs and version consistency.

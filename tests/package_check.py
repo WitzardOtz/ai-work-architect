@@ -188,6 +188,10 @@ def check_marketplace():
         return err(f"{MARKETPLACE.as_posix()}: missing; run python scripts/build_release.py --sync-plugin")
     if json.loads(path.read_text(encoding="utf-8")) != marketplace():
         err(f"{MARKETPLACE.as_posix()}: out of date; run python scripts/build_release.py --sync-plugin")
+    from build_release import CLAUDE_MARKETPLACE, claude_marketplace
+    claude_path = ROOT / CLAUDE_MARKETPLACE
+    if not claude_path.is_file() or json.loads(claude_path.read_text(encoding="utf-8")) != claude_marketplace():
+        err("Claude marketplace missing or out of date; run build_release.py --sync-plugin")
     target = ROOT / PLUGIN_DIR
     expected = plugin_entries()
     present = {p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()} if target.exists() else set()
