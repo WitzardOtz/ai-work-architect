@@ -12,6 +12,8 @@ In Codex, the simplest way is to add this repository as a plugin marketplace (`W
 
 For Claude Code, after release, run `claude plugin marketplace add WitzardOtz/ai-work-architect` and `claude plugin install ai-work-architect@witzardotz`. For updates consult `claude plugin --help` and verify the installed version. Native testing is pending.
 
+For Antigravity CLI, clone the repository into a working directory (not the skills directory), then from its root run `agy plugin validate --strict ./plugins/ai-work-architect` and `agy plugin install ./plugins/ai-work-architect`. Check `agy plugin list --json`. To update, run `git pull` in the checkout, validate and reinstall using the commands supported by your agy version. Do not delete the Vault. Avoid duplicate skill installations. Native validation is pending.
+
 Then tell the agent:
 
 > Use AI Work Architect and help me configure it for first use.

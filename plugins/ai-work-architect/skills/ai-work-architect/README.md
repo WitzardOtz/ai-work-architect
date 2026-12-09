@@ -43,6 +43,9 @@ At first use, AWA checks for existing configuration and guides you through local
 
 ## Get the skill
 
+For Antigravity CLI, clone the repository into a working directory (not the skills directory), then from its root run `agy plugin validate --strict ./plugins/ai-work-architect` and `agy plugin install ./plugins/ai-work-architect`. Check `agy plugin list --json`. To update, run `git pull` in the checkout, validate and reinstall using the commands supported by your agy version. Do not delete the Vault. Avoid duplicate skill installations. Native validation is pending.
+
+
 Download the ready-made package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
 
 | Environment | Package | How to install |

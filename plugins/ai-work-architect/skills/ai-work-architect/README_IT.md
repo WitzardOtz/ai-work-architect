@@ -40,6 +40,9 @@ AWA controlla la configurazione esistente e guida nella scelta di persistenza lo
 
 ## Ottenere la skill
 
+Per Antigravity CLI, clonare il repository in una cartella di lavoro (non nella directory delle skill), quindi dalla radice eseguire `agy plugin validate --strict ./plugins/ai-work-architect` e `agy plugin install ./plugins/ai-work-architect`. Controllare `agy plugin list --json`. Per aggiornare, eseguire `git pull` nella copia di lavoro, validare e reinstallare secondo i comandi supportati dalla propria versione di agy. Non cancellare il Vault. Evitare installazioni duplicate della skill. Validazione nativa ancora da eseguire.
+
+
 Scaricare il pacchetto pronto per il proprio ambiente dall'[ultima versione pubblicata](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
 
 | Ambiente | Pacchetto | Come installare |

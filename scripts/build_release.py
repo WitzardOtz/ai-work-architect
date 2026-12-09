@@ -133,9 +133,17 @@ def claude_marketplace() -> dict:
                          "description": claude_manifest()["description"]}]}
 
 
+def antigravity_manifest() -> dict:
+    return {"$schema": "https://antigravity.google/schemas/v1/plugin.json",
+            "name": NAME, "displayName": "AI Work Architect", "version": VERSION,
+            "description": "Plan and verify AI-assisted work across environments.",
+            "logo": PLUGIN_ICON}
+
+
 def plugin_entries() -> dict:
     """Every file of the Codex plugin, as {path inside the plugin: bytes}."""
-    entries = {".codex-plugin/plugin.json":
+    entries = {".antigravity-plugin/plugin.json": (json.dumps(antigravity_manifest(), indent=2) + "\n").encode("utf-8"),
+               ".codex-plugin/plugin.json":
                (json.dumps(plugin_manifest(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
                PLUGIN_ICON: (ROOT / PLUGIN_ICON).read_bytes(),
                ".claude-plugin/plugin.json": (json.dumps(claude_manifest(), indent=2) + "\n").encode("utf-8")}
