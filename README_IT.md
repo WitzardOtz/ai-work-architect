@@ -1,4 +1,4 @@
-# AI Work Architect v0.6.2
+# AI Work Architect v0.7.0
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -40,10 +40,14 @@ AWA controlla la configurazione esistente e guida nella scelta di persistenza lo
 
 ## Ottenere la skill
 
+Per Antigravity CLI, clonare il repository in una cartella di lavoro (non nella directory delle skill), quindi dalla radice eseguire `agy plugin validate --strict ./plugins/ai-work-architect` e `agy plugin install ./plugins/ai-work-architect`. Controllare `agy plugin list --json`. Per aggiornare, eseguire `git pull` nella copia di lavoro, validare e reinstallare secondo i comandi supportati dalla propria versione di agy. Non cancellare il Vault. Evitare installazioni duplicate della skill. Validazione nativa ancora da eseguire.
+
+
 Scaricare il pacchetto pronto per il proprio ambiente dall'[ultima versione pubblicata](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
 
 | Ambiente | Pacchetto | Come installare |
 |---|---|---|
+| Claude Code, marketplace GitHub | nessun download | Dopo il rilascio: `claude plugin marketplace add WitzardOtz/ai-work-architect`, poi `claude plugin install ai-work-architect@witzardotz`. Validazione nativa ancora da eseguire. |
 | Codex (app desktop di ChatGPT), da GitHub — consigliato | nessun download | In Personalizza aprire Plugin, scegliere Aggiungi → Aggiungi marketplace di plugin, inserire `WitzardOtz/ai-work-architect` come origine e `main` come riferimento Git, poi installare AI Work Architect dal marketplace WitzardOtz. Le nuove versioni vengono lette da questo repository, senza ricaricare ZIP; se una non compare, usare il pulsante di aggiornamento nella pagina Plugin. |
 | Codex, pacchetto offline | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Personalizza aprire Plugin, scegliere Aggiungi e caricare lo ZIP. Rimuovere prima un'eventuale copia precedente. Codex mostra la versione di AWA letta dal manifest del plugin. |
 | App Claude (claude.ai, desktop) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Caricare lo ZIP dove l'app accetta le skill. |
@@ -255,9 +259,9 @@ python tests/package_check.py
 Risultati attesi:
 
 ```text
-AWA v0.6.2 smoke test: PASS
-AWA v0.6.2 regression test: PASS
-AWA v0.6.2 package check: PASS
+AWA v0.7.0 smoke test: PASS
+AWA v0.7.0 regression test: PASS
+AWA v0.7.0 package check: PASS
 ```
 
 I primi due esercitano il runtime in cartelle temporanee. Il terzo controlla la struttura del pacchetto: metadati iniziali, link locali, coppie linguistiche e coerenza della versione.

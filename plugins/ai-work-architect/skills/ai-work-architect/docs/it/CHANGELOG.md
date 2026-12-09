@@ -2,7 +2,11 @@
 
 [English](../../CHANGELOG.md) | [Italiano](CHANGELOG.md)
 
-## Non ancora rilasciato
+## 0.7.0 — candidata al rilascio
+
+- Aggiungere manifest Antigravity e procedura di validazione/installazione locale; test nativo da eseguire.
+
+- Aggiungere marketplace Claude Code e manifest generati; test di installazione nativa da eseguire.
 
 - Codex può installare il plugin direttamente da questo repository GitHub: il repository ora contiene un catalogo Codex (`.agents/plugins/marketplace.json`) e la cartella del plugin `plugins/ai-work-architect/`, generati da `python scripts/build_release.py --sync-plugin`. L'autoverifica del pacchetto fallisce se la cartella non è aggiornata. L'installazione da GitHub è stata verificata nell'app desktop di Codex su Windows; README e guide pratiche ora la consigliano. Nessuna modifica al comportamento della skill.
 

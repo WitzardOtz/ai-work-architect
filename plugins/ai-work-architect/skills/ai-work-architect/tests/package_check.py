@@ -188,6 +188,10 @@ def check_marketplace():
         return err(f"{MARKETPLACE.as_posix()}: missing; run python scripts/build_release.py --sync-plugin")
     if json.loads(path.read_text(encoding="utf-8")) != marketplace():
         err(f"{MARKETPLACE.as_posix()}: out of date; run python scripts/build_release.py --sync-plugin")
+    from build_release import CLAUDE_MARKETPLACE, claude_marketplace
+    claude_path = ROOT / CLAUDE_MARKETPLACE
+    if not claude_path.is_file() or json.loads(claude_path.read_text(encoding="utf-8")) != claude_marketplace():
+        err("Claude marketplace missing or out of date; run build_release.py --sync-plugin")
     target = ROOT / PLUGIN_DIR
     expected = plugin_entries()
     present = {p.relative_to(target).as_posix() for p in target.rglob("*") if p.is_file()} if target.exists() else set()
@@ -208,7 +212,7 @@ def check_marketplace():
 def check_release_packages():
     import tempfile
     import zipfile
-    from build_release import NAME, PLUGIN_ZIP, SKILL_ZIP, build
+    from build_release import NAME, PLUGIN_ZIP, SKILL_ZIP, build, antigravity_manifest, claude_manifest
     with tempfile.TemporaryDirectory() as td:
         build(Path(td))
         with zipfile.ZipFile(Path(td) / SKILL_ZIP) as z:
@@ -231,6 +235,9 @@ def check_release_packages():
                 err(f"{PLUGIN_ZIP}: manifest name/version {manifest.get('name')}/{manifest.get('version')} differ from {NAME}/{VERSION}")
             if manifest.get("skills") != "./skills/" or not manifest.get("author", {}).get("name"):
                 err(f"{PLUGIN_ZIP}: manifest must declare skills './skills/' and author.name")
+            for path, expected in ((".claude-plugin/plugin.json", claude_manifest()), (".antigravity-plugin/plugin.json", antigravity_manifest())):
+                if path not in names or json.loads(z.read(path)) != expected:
+                    err(f"{PLUGIN_ZIP}: invalid or missing {path}")
             ui = manifest.get("interface", {})
             for key in ("displayName", "shortDescription", "longDescription", "developerName"):
                 if not str(ui.get(key, "")).strip():
