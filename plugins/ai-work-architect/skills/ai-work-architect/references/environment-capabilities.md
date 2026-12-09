@@ -36,6 +36,27 @@ Typical fields:
 
 Statuses should be concrete where possible: `AVAILABLE`, `UNAVAILABLE`, `NOT_YET_GRANTED`, `UNKNOWN`, `STALE`.
 
+## Installed, offered, accessible, authorized
+
+Four different facts, often confused:
+
+1. **installed on the device**: an executable or folder exists;
+2. **offered by the AI environment**: listed in its tool inventory;
+3. **accessible in this session**: actually used or run here, now;
+4. **available only after authorization**: blocked by default, usable once the user grants it (a sandbox exception, a folder grant, a connector).
+
+Only the third is `AVAILABLE`. Record the others with the existing statuses and an optional `evidence` field, without new structures:
+
+| Situation | `status` | `evidence` |
+|---|---|---|
+| ran or was used in this session | `AVAILABLE` | `tested` |
+| listed in the environment's inventory, not exercised | `UNKNOWN` | `inventory` |
+| installed, but blocked or failing in this session | `UNAVAILABLE` | `installed_not_runnable` |
+| blocked by default, allowed after the user's approval | `NOT_YET_GRANTED` | `requires_approval` |
+| not found | `UNAVAILABLE` | `not_found` |
+
+A grant obtained in one session is a session override: note it (for example `"scope": "session"`) and do not record it in the profile as permanently `AVAILABLE`. A sandbox can block a tool or folder that exists on the device; never infer availability from a path or an executable alone. `probe` follows this rule for the tools it checks: a tool is `AVAILABLE` only if it ran.
+
 ## Probing
 
 Do not ask the user about capabilities that can be checked deterministically.

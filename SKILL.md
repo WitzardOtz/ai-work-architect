@@ -83,7 +83,7 @@ If the current environment lacks a preferred capability, either:
 1. adapt the plan to what is available locally; or
 2. recommend continuation in a **known environment** that has the required capability. Reuse the accessible project checkpoint; generate a Handoff Pack only when the destination cannot resume reliably from it.
 
-See `references/environment-capabilities.md`.
+A capability is available only when it works in this session: an installed executable, an inventory entry or a folder on disk is not enough, and a capability that needs the user's authorization (for example a sandbox exception) is not available until granted. See `references/environment-capabilities.md`.
 
 ## 2. Triage
 

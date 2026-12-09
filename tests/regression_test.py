@@ -146,6 +146,7 @@ def main():
     retraction_checks()
     validation_checks()
     identity_checks()
+    probe_checks()
     print(f"AWA v{VERSION} regression test: PASS")
 
 
@@ -231,6 +232,24 @@ def retraction_checks():
                 other.close()
 
 
+def probe_checks():
+    """A tool is reported AVAILABLE only when it ran in this session."""
+    import awa_vault
+    from unittest import mock
+    caps = awa_vault.detect_local_capabilities()
+    check(caps["python"]["status"] == "AVAILABLE" and caps["python"]["evidence"] == "tested", "python probed")
+    with mock.patch.object(awa_vault.shutil, "which", return_value=None):
+        check(awa_vault.detect_local_capabilities()["git"] == {"status": "UNAVAILABLE", "evidence": "not_found"}, "missing tool")
+    with mock.patch.object(awa_vault.shutil, "which", return_value="/usr/bin/git"), \
+         mock.patch.object(awa_vault.subprocess, "run", side_effect=PermissionError("sandbox")):
+        git = awa_vault.detect_local_capabilities()["git"]
+        check(git["status"] == "UNAVAILABLE" and git["evidence"] == "installed_not_runnable", "installed but blocked is not available")
+    failed = subprocess.CompletedProcess(["git"], 1, "", "denied")
+    with mock.patch.object(awa_vault.shutil, "which", return_value="/usr/bin/git"), \
+         mock.patch.object(awa_vault.subprocess, "run", return_value=failed):
+        check(awa_vault.detect_local_capabilities()["git"]["status"] == "UNAVAILABLE", "failing tool is not available")
+
+
 def identity_checks():
     """Several environments on one device share one configuration and Vault without misattribution."""
     cli = [sys.executable, str(SCRIPTS / "awa_cli.py")]
@@ -245,7 +264,7 @@ def identity_checks():
                             encoding="utf-8")
         original_config = cfg_path.read_bytes()
         from awa_vault import HOST_HINTS
-        ignored = {"AWA_ENVIRONMENT_ID", "AWA_DEVICE_ID", *(var for var, _ in HOST_HINTS)}
+        ignored = {"AWA_ENVIRONMENT_ID", "AWA_DEVICE_ID", *(entry[0] for entry in HOST_HINTS)}
         clean = {k: v for k, v in os.environ.items() if k not in ignored}
 
         def run(args, env_extra=None, expect=0):
@@ -335,6 +354,20 @@ def identity_checks():
               "no suggestion without recognized indicators")
         check(host_environment_hint({"ANTIGRAVITY_AUTH_SUCCESS_APP": "antigravity-desktop", "ANTIGRAVITY_VSCODE_HOST": "1"})["suggested_environment_id"] is None,
               "conflicting indicators give no suggestion")
+        cli_vars = {"ANTIGRAVITY_AGENT": "1", "ANTIGRAVITY_LS_VERSION": "cli-1.5.27",
+                    "ANTIGRAVITY_APP_DATA_DIR": "D:\\Profiles\\x1\\.gemini\\antigravity-cli",
+                    "ANTIGRAVITY_PROJECT_ID": "default-cli-project"}
+        hint = host_environment_hint(cli_vars)
+        check(hint["suggested_environment_id"] == "antigravity-cli" and
+              hint["evidence"] == ["ANTIGRAVITY_APP_DATA_DIR", "ANTIGRAVITY_PROJECT_ID"],
+              "Antigravity CLI indicators suggest antigravity-cli, naming variables only")
+        check("Profiles" not in json.dumps(hint), "a hint never repeats path values")
+        check(host_environment_hint({"ANTIGRAVITY_APP_DATA_DIR": "/opt/profiles/x1/.gemini/antigravity-cli/"})["suggested_environment_id"] == "antigravity-cli",
+              "path separators of any system")
+        check(host_environment_hint({"ANTIGRAVITY_LS_VERSION": "cli-2.39.0", "ANTIGRAVITY_AGENT": "1"}) is None,
+              "variables shared by IDE and CLI give no suggestion")
+        check(host_environment_hint({"ANTIGRAVITY_APP_DATA_DIR": "/x/antigravity-other"}) is None,
+              "unknown folder names are not guessed")
         status = run(["status"], ide)
         check(status["environment_id"] == "codex-desktop" and status["host_hint"]["suggested_environment_id"] == "antigravity-ide"
               and "antigravity-ide" in status.get("identity_note", ""), "status suggests without applying")

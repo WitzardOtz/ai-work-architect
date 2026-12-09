@@ -9,7 +9,8 @@ Changes on `main` after the v0.7.0 tag. The version number stays 0.7.0; the publ
 Implemented:
 
 - CLI: `--environment-id` and `--device-id` before the command, or the variables `AWA_ENVIRONMENT_ID` and `AWA_DEVICE_ID`, set the identity used by a call (option, then variable, then configuration file). Every command that writes or filters events uses it; the configuration file is never changed, empty values are refused, and `status` reports the identity in use and its source. Several agents on one device can share one configuration and Vault without recording events under another agent's name. Existing configurations and events need no change.
-- `status` adds `host_hint`: a suggested `environment_id` from recognized host variables (currently Antigravity IDE's), never applied automatically, and an `identity_note` when it differs from the identity in use.
+- `status` adds `host_hint`: a suggested `environment_id` from recognized host variables (currently Antigravity IDE's and CLI's), never applied automatically, and an `identity_note` when it differs from the identity in use.
+- Capabilities: the reference now separates installed, offered, accessible and authorization-only capabilities using the existing statuses and an optional `evidence` field; `probe` reports a tool as `AVAILABLE` only if it ran, not because it is installed. The skill states the same rule.
 - Skill: check `status` before recording events and use `--environment-id` when the configuration belongs to another agent.
 - Antigravity: Desktop, IDE and CLI described separately; Windows check that tells a missing `agy` from one missing from the PATH; native plugin installation in Antigravity Desktop and IDE, safe migration from a skill installation (links, junctions, backup, rollback), manual update procedure and a request to delegate the installation to the Antigravity agent. Environment profile updated with capabilities tested and capabilities only reported.
 - Antigravity manifest: adds `author`, `homepage`, `repository` and `license`; `$schema` is kept, since Google's published schema lists it. The manifest validates against that schema.
@@ -21,11 +22,14 @@ Tested:
 - New regression test: two environments on one device and one Vault; every event-writing command, option over variable over configuration, configuration unchanged, refused empty overrides, older configuration files.
 - Antigravity Desktop 0.7.0 on Windows 11 (9 December 2026, reported by the Antigravity agent and confirmed by screenshots): plugin loaded from the global plugins folder with version, logo and command; migration from a linked skill folder without deleting the target; the CLI read an existing shared Vault and wrote one valid environment profile.
 - Antigravity IDE 0.7.0 on Windows 11 (9 December 2026): same global plugin and `SKILL.md` as Desktop; AWA CLI working and shared Vault readable (no event written); `agy` 1.5.27 present in Antigravity's folder but not on the PATH.
+- Antigravity CLI 1.5.27 on Windows 11, run with its full path: `agy plugin list --json` showed AWA enabled, 0.7.0, from the same global folder; `/ai-work-architect:ai-work-architect` invoked AWA in an interactive session, with healthy shared persistence (Vault outside the workspace reached through a sandbox exception authorized by the user). One installation serves Desktop, IDE and CLI.
+- Antigravity CLI, Vault round trip (9 December 2026): with a sandbox exception authorized by the user, a valid CLI environment profile was published, `compact` ran and `env-list` showed it; configuration and repository unchanged. Sandbox limits observed in standard mode: no filesystem outside the workspace, no personal configuration or Vault, no shell network.
+- Host hint for Antigravity CLI and probe rule: unit tests (CLI variables, path values never repeated, variables shared by IDE and CLI ignored, installed-but-blocked tools not available).
 - Host hint: unit tests with Antigravity IDE variables, no variables, a variable shared by several hosts and conflicting variables.
 
 Not yet verified:
 
-- Antigravity CLI (`agy`) commands and native installation with the CLI, installation from GitHub and updates other than copying the folder; other operating systems; stability of the Antigravity IDE host variables.
+- Antigravity CLI: installing AWA from scratch (`agy plugin install`, `validate`) and updating from a remote source; installation from GitHub and updates other than copying the folder; other operating systems; stability of the Antigravity IDE and CLI host variables.
 - Claude Code installation and updates; Codex update from 0.6.2 through the marketplace.
 
 ## 0.7.0 — 2026-12-09

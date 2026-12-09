@@ -260,11 +260,16 @@ ENV_DEVICE_ID = "AWA_DEVICE_ID"
 # Host indicators that may suggest which environment is running, never applied
 # automatically: they are undocumented, can change between versions, and several
 # hosts share them (Claude Code and Claude's cloud workspace both set CLAUDECODE=1,
-# so it is not used). Observed in Antigravity IDE on Windows, December 2026.
+# so it is not used; ANTIGRAVITY_LS_VERSION starts with "cli-" in both Antigravity
+# IDE and CLI, so it is not used either). Observed in Antigravity IDE and Antigravity
+# CLI on Windows, December 2026. Each entry: variable, accepted values -> suggestion
+# (None: the value itself), and whether only the last path component is read.
 HOST_HINTS = (
-    ("ANTIGRAVITY_AUTH_SUCCESS_APP", None),
-    ("DATA_CLOUD_CURR_IDE_NAME", {"antigravityide": "antigravity-ide"}),
-    ("ANTIGRAVITY_VSCODE_HOST", {"1": "antigravity-ide"}),
+    ("ANTIGRAVITY_AUTH_SUCCESS_APP", None, False),
+    ("DATA_CLOUD_CURR_IDE_NAME", {"antigravityide": "antigravity-ide"}, False),
+    ("ANTIGRAVITY_VSCODE_HOST", {"1": "antigravity-ide"}, False),
+    ("ANTIGRAVITY_APP_DATA_DIR", {"antigravity-cli": "antigravity-cli"}, True),
+    ("ANTIGRAVITY_PROJECT_ID", {"default-cli-project": "antigravity-cli"}, False),
 )
 
 
@@ -276,8 +281,10 @@ def host_environment_hint(environ: Optional[Dict[str, str]] = None) -> Optional[
     """
     env = os.environ if environ is None else environ
     evidence, suggestions = [], set()
-    for var, mapping in HOST_HINTS:
+    for var, mapping, last_component in HOST_HINTS:
         raw = (env.get(var) or "").strip()
+        if last_component:
+            raw = re.split(r"[\\/]", raw.rstrip("\\/"))[-1]
         if not raw:
             continue
         value = safe_slug(raw.lower(), "", max_len=48) if mapping is None else mapping.get(raw.lower())
@@ -1006,21 +1013,24 @@ class AWAVault:
 
 
 def detect_local_capabilities() -> Dict[str, Any]:
-    def cmd_version(cmd: str, args: List[str]) -> Optional[str]:
+    def run_tool(cmd: str, args: List[str]) -> Dict[str, Any]:
+        """A tool counts as AVAILABLE only if it ran in this session, not merely because it is installed."""
         exe = shutil.which(cmd)
         if not exe:
-            return None
+            return {"status": "UNAVAILABLE", "evidence": "not_found"}
         try:
             p = subprocess.run([exe, *args], capture_output=True, text=True, timeout=4)
-            out = (p.stdout or p.stderr).strip().splitlines()
-            return out[0][:180] if out else "available"
-        except Exception:
-            return "available"
+        except Exception as exc:
+            return {"status": "UNAVAILABLE", "evidence": "installed_not_runnable", "note": type(exc).__name__}
+        out = (p.stdout or p.stderr).strip().splitlines()
+        if p.returncode != 0:
+            return {"status": "UNAVAILABLE", "evidence": "installed_not_runnable", "note": f"exit {p.returncode}"}
+        return {"status": "AVAILABLE", "evidence": "tested", "value": out[0][:180] if out else None}
 
     caps: Dict[str, Any] = {
-        "os": {"status": "AVAILABLE", "value": platform.platform()},
-        "python": {"status": "AVAILABLE", "value": platform.python_version()},
-        "shell": {"status": "AVAILABLE"},
-        "git": {"status": "AVAILABLE" if shutil.which("git") else "UNAVAILABLE", "value": cmd_version("git", ["--version"])},
+        "os": {"status": "AVAILABLE", "evidence": "tested", "value": platform.platform()},
+        "python": {"status": "AVAILABLE", "evidence": "tested", "value": platform.python_version()},
+        "shell": {"status": "AVAILABLE", "evidence": "tested"},
+        "git": run_tool("git", ["--version"]),
     }
     return caps

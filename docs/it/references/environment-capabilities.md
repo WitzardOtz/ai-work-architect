@@ -36,6 +36,27 @@ Campi tipici; le chiavi tecniche restano in inglese:
 
 Stati concreti quando possibile: `AVAILABLE` (disponibile), `UNAVAILABLE` (non disponibile), `NOT_YET_GRANTED` (non ancora autorizzato), `UNKNOWN` (sconosciuto), `STALE` (da aggiornare).
 
+## Installata, offerta, accessibile, autorizzata
+
+Quattro fatti diversi, spesso confusi:
+
+1. **installata sul dispositivo**: esiste un eseguibile o una cartella;
+2. **offerta dall'ambiente AI**: compare nel suo inventario di strumenti;
+3. **accessibile in questa sessione**: usata o eseguita davvero qui, ora;
+4. **disponibile solo dopo autorizzazione**: bloccata per impostazione predefinita, utilizzabile quando l'utente la concede (un'eccezione alla sandbox, l'accesso a una cartella, un connettore).
+
+Solo la terza è `AVAILABLE`. Registrare le altre con gli stati esistenti e un campo facoltativo `evidence`, senza nuove strutture:
+
+| Situazione | `status` | `evidence` |
+|---|---|---|
+| eseguita o usata in questa sessione | `AVAILABLE` | `tested` |
+| presente nell'inventario dell'ambiente, non provata | `UNKNOWN` | `inventory` |
+| installata, ma bloccata o non funzionante in questa sessione | `UNAVAILABLE` | `installed_not_runnable` |
+| bloccata per impostazione predefinita, consentita dopo l'approvazione dell'utente | `NOT_YET_GRANTED` | `requires_approval` |
+| non trovata | `UNAVAILABLE` | `not_found` |
+
+Un'autorizzazione ottenuta in una sessione è una sostituzione di sessione: annotarla (per esempio `"scope": "session"`) e non registrarla nel profilo come `AVAILABLE` permanente. Una sandbox può bloccare uno strumento o una cartella presenti sul dispositivo; non dedurre mai la disponibilità da un percorso o da un eseguibile soltanto. `probe` segue questa regola per gli strumenti che controlla: uno strumento è `AVAILABLE` solo se è stato eseguito.
+
 ## Verifica delle capacità
 
 Non chiedere all'utente ciò che si può accertare deterministicamente.

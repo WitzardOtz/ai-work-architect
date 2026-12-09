@@ -83,7 +83,7 @@ Se manca una capacità preferita:
 1. Adattare il piano alle risorse locali; oppure
 2. Consigliare di continuare in un **ambiente noto** con la capacità necessaria. Riutilizzare il checkpoint accessibile; creare un Handoff Pack solo se la destinazione non può riprendere affidabilmente da esso.
 
-Vedere `references/environment-capabilities.md`.
+Una capacità è disponibile solo se funziona in questa sessione: un eseguibile installato, una voce dell'inventario o una cartella su disco non bastano, e una capacità che richiede l'autorizzazione dell'utente (per esempio un'eccezione alla sandbox) non è disponibile finché non viene concessa. Vedere `references/environment-capabilities.md`.
 
 ## 2. Classificare la richiesta
 

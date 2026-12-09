@@ -21,11 +21,22 @@ Antigravity IDE, exercised with AWA:
 
 Reported in the environment inventory, not exercised with AWA: Git, subagents, a browser subagent, web search, image generation, artifacts and MCP servers.
 
-Antigravity CLI: the executable was present in Antigravity's own folder (`%USERPROFILE%\.gemini\bin\agy.exe`, version 1.5.27 observed), but a Command Prompt could not find `agy` through the PATH. Installing AWA with the CLI is not yet tested.
+Antigravity CLI 1.5.27, exercised with AWA from a Windows Command Prompt:
 
-## Install as a native plugin (Antigravity Desktop and IDE)
+- the executable was in Antigravity's own folder (`%USERPROFILE%\.gemini\bin\agy.exe`) and not on the PATH, so it was run with its full path;
+- `agy plugin list --json` listed `ai-work-architect` as enabled, version 0.7.0, with its skill, from the same global plugins folder used by Desktop and IDE;
+- in an interactive session, `/ai-work-architect:ai-work-architect` invoked AWA, which reported version 0.7.0, healthy shared persistence on Google Drive, Python and filesystem access, and the existing runs. The default identity was still the one configured for another agent;
+- with a sandbox exception authorized by the user, AWA read the shared Vault, published an `environment.profile_published` event for the CLI that passed `validate-event`, ran `compact`, and the new profile appeared in `env-list`; the personal configuration and the source repository were left unchanged.
 
-Verified on Windows 11. Desktop and IDE read the same global plugins folder, so one installation serves both. Antigravity loads global plugins from `~/.gemini/config/plugins/` (on Windows `%USERPROFILE%\.gemini\config\plugins\`); Google's documentation also names a workspace folder, `.agents/plugins/`. Other operating systems are documented by Google but not tested with AWA.
+Sandbox limits verified in the CLI session (standard mode): no access to the filesystem outside the workspace and its scratch folder, to the personal AWA configuration or to the Google Drive Vault, and no network access from the shell. Access to the Vault worked only through a one-off sandbox exception approved by the user. For AWA this means: Vault access in the CLI is `NOT_YET_GRANTED` until the user approves it, and a grant counts for that session only (see [environment-capabilities.md](../references/environment-capabilities.md)).
+
+Reported in the CLI's inventory: Python, SQLite, Git, PowerShell, Node.js, npm, subagents, web search, Markdown artifacts and MCP servers; no browser subagent. Python, SQLite and the shell were exercised with AWA; the rest only reported, and installed tools may still be blocked by the sandbox.
+
+So on the Windows system tested, one global installation serves Antigravity Desktop, IDE and CLI. Not yet verified: installing AWA from scratch with the CLI, and updating it from a remote source.
+
+## Install as a native plugin (Antigravity Desktop, IDE and CLI)
+
+Verified on Windows 11 by copying the folder. Desktop, IDE and CLI read the same global plugins folder, so one installation serves all three. Antigravity loads global plugins from `~/.gemini/config/plugins/` (on Windows `%USERPROFILE%\.gemini\config\plugins\`); Google's documentation also names a workspace folder, `.agents/plugins/`. Other operating systems are documented by Google but not tested with AWA.
 
 1. Get the plugin folder `plugins/ai-work-architect/` from this repository (clone it, or download and extract the repository).
 2. If an older AWA is installed as a skill, migrate first (next section), so that two copies are never active together.
@@ -72,12 +83,12 @@ Not verified with AWA: installing or updating from GitHub with `agy plugin insta
 On Windows, tell apart a missing CLI from one that is only missing from the PATH:
 
 ```text
-where agy
+where.exe agy
 Test-Path "$env:USERPROFILE\.gemini\bin\agy.exe"
-& "$env:USERPROFILE\.gemini\bin\agy.exe" --version
+& "$env:USERPROFILE\.gemini\bin\agy.exe" plugin list --json
 ```
 
-If `where` finds nothing but the file exists, the CLI is installed and can be run with its full path (inside Antigravity IDE, the `ANTIGRAVITY_AGENTAPI_EXE` variable was also seen pointing to it), or its folder can be added to the PATH. If the file does not exist, the CLI is not installed. These paths come from one Windows installation and may differ elsewhere.
+These are PowerShell commands; in a Command Prompt use `where agy` and `"%USERPROFILE%\.gemini\bin\agy.exe" plugin list --json`. If `where` finds nothing but the file exists, the CLI is installed and can be run with its full path (inside Antigravity IDE, the `ANTIGRAVITY_AGENTAPI_EXE` variable was also seen pointing to it), or its folder can be added to the PATH. If the file does not exist, the CLI is not installed. These paths come from one Windows installation and may differ elsewhere.
 
 Where `agy` is available, Google documents `agy plugin validate --strict <folder>`, `agy plugin install <folder>` and `agy plugin list --json`. From a clone of this repository:
 
@@ -87,7 +98,9 @@ agy plugin install ./plugins/ai-work-architect
 agy plugin list --json
 ```
 
-These commands are not yet tested with AWA.
+`agy plugin list --json` is verified with AWA; `validate` and `install` are not yet tested.
+
+In an interactive `agy` session, invoke the skill with its qualified name, plugin then skill: `/ai-work-architect:ai-work-architect`. Desktop and IDE showed the command `/ai-work-architect`. If AWA needs the Vault outside the workspace, the CLI sandbox may block it: ask the user before approving an exception, and record events under the CLI's own identity, for example `--environment-id antigravity-cli`.
 
 ## Working with AWA
 
@@ -105,4 +118,4 @@ Recommended mapping when verified:
 - subagents -> `PARALLEL` or `ISOLATE` execution;
 - Markdown artifacts -> Project Brief / Handoff Pack presentation.
 
-If the Vault sits outside the active workspace and direct editing is restricted, use the AWA Python CLI via command execution rather than writing event JSON manually. If the AWA configuration on the device was created by another agent, record events under Antigravity's own identity with `--environment-id` instead of creating a temporary configuration. In Antigravity IDE, `status` may suggest `antigravity-ide` from host variables (`host_hint`); confirm it before using it.
+If the Vault sits outside the active workspace and direct editing is restricted, use the AWA Python CLI via command execution rather than writing event JSON manually. If the AWA configuration on the device was created by another agent, record events under Antigravity's own identity with `--environment-id` instead of creating a temporary configuration. In Antigravity IDE and CLI, `status` may suggest `antigravity-ide` or `antigravity-cli` from host variables (`host_hint`); confirm it before using it.
