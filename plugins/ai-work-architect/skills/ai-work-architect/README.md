@@ -27,7 +27,7 @@ At first use, AWA checks for existing configuration and guides you through local
 
 Not yet released; the version number stays 0.7.0 and the v0.7.0 packages are unchanged.
 
-- Antigravity Desktop: native plugin installation verified on Windows 11, with a safe migration from the older skill installation. See the [Antigravity profile](environments/antigravity.md).
+- Antigravity Desktop and IDE: native plugin installation verified on Windows 11 (one installation serves both), with a safe migration from the older skill installation. See the [Antigravity profile](environments/antigravity.md).
 - Several agents on one device can share one configuration and Vault and still record events under their own environment (`--environment-id` or `AWA_ENVIRONMENT_ID`). See [persistence](references/persistence.md).
 
 ## Latest release — v0.7.0, 9 December 2026
@@ -55,7 +55,7 @@ Not yet released; the version number stays 0.7.0 and the v0.7.0 packages are unc
 
 ## Get the skill
 
-For Antigravity, install AWA as a native plugin: copy the folder `plugins/ai-work-architect/` of this repository into Antigravity's global plugins folder (`%USERPROFILE%\.gemini\config\plugins\` on Windows), restart the app and check Plugins → Installed. This is verified in Antigravity Desktop on Windows 11. If AWA was installed before as a skill, follow the migration steps first, so that two copies are never active and no link target is deleted. Procedure, updates and the Antigravity CLI: [Antigravity profile](environments/antigravity.md).
+For Antigravity, install AWA as a native plugin: copy the folder `plugins/ai-work-architect/` of this repository into Antigravity's global plugins folder (`%USERPROFILE%\.gemini\config\plugins\` on Windows), restart the app and check Plugins → Installed. This is verified in Antigravity Desktop and Antigravity IDE on Windows 11, which share that folder. If AWA was installed before as a skill, follow the migration steps first, so that two copies are never active and no link target is deleted. Procedure, updates and the Antigravity CLI: [Antigravity profile](environments/antigravity.md).
 
 Download the ready-made package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
 

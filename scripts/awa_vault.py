@@ -257,6 +257,39 @@ ENV_ENVIRONMENT_ID = "AWA_ENVIRONMENT_ID"
 ENV_DEVICE_ID = "AWA_DEVICE_ID"
 
 
+# Host indicators that may suggest which environment is running, never applied
+# automatically: they are undocumented, can change between versions, and several
+# hosts share them (Claude Code and Claude's cloud workspace both set CLAUDECODE=1,
+# so it is not used). Observed in Antigravity IDE on Windows, December 2026.
+HOST_HINTS = (
+    ("ANTIGRAVITY_AUTH_SUCCESS_APP", None),
+    ("DATA_CLOUD_CURR_IDE_NAME", {"antigravityide": "antigravity-ide"}),
+    ("ANTIGRAVITY_VSCODE_HOST", {"1": "antigravity-ide"}),
+)
+
+
+def host_environment_hint(environ: Optional[Dict[str, str]] = None) -> Optional[Dict[str, Any]]:
+    """Suggest an environment_id from host variables, or None when nothing is recognized.
+
+    Only a suggestion for the agent or the user to confirm; identity comes from the
+    option, the AWA_ENVIRONMENT_ID variable or the configuration file.
+    """
+    env = os.environ if environ is None else environ
+    evidence, suggestions = [], set()
+    for var, mapping in HOST_HINTS:
+        raw = (env.get(var) or "").strip()
+        if not raw:
+            continue
+        value = safe_slug(raw.lower(), "", max_len=48) if mapping is None else mapping.get(raw.lower())
+        if value:
+            evidence.append(var)
+            suggestions.add(value)
+    if not evidence:
+        return None
+    return {"suggested_environment_id": suggestions.pop() if len(suggestions) == 1 else None,
+            "evidence": evidence, "applied": False}
+
+
 def default_config_path() -> Path:
     return Path(os.path.expanduser(os.environ.get("AWA_CONFIG_PATH", "~/.ai-work-architect/config.json")))
 
@@ -941,6 +974,17 @@ class AWAVault:
             "known_alternate_environments": alternates,
         }
 
+    def _identity_hint(self) -> Dict[str, Any]:
+        hint = host_environment_hint()
+        if not hint:
+            return {"host_hint": None}
+        out: Dict[str, Any] = {"host_hint": hint}
+        suggested = hint["suggested_environment_id"]
+        if suggested and suggested != self.config.environment_id:
+            out["identity_note"] = (f"environment_id is '{self.config.environment_id}' but the host looks like '{suggested}'; "
+                                    f"if this is {suggested}, pass --environment-id {suggested} or set AWA_ENVIRONMENT_ID")
+        return out
+
     def status(self) -> Dict[str, Any]:
         self.scan_new_events()
         return {
@@ -953,6 +997,7 @@ class AWAVault:
             "environment_id": self.config.environment_id,
             "environment_key": self.config.environment_key,
             "identity_source": self.config.identity_source or {"environment_id": "config", "device_id": "config"},
+            **self._identity_hint(),
             "events": self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0],
             "runs": self.conn.execute("SELECT COUNT(*) FROM run_state").fetchone()[0],
             "pending": self.conn.execute("SELECT COUNT(*) FROM run_state WHERE status='OPEN'").fetchone()[0],

@@ -9,8 +9,9 @@ Modifiche su `main` dopo il tag v0.7.0. Il numero di versione resta 0.7.0; i pac
 Implementato:
 
 - CLI: `--environment-id` e `--device-id` prima del comando, oppure le variabili `AWA_ENVIRONMENT_ID` e `AWA_DEVICE_ID`, impostano l'identità usata da una chiamata (opzione, poi variabile, poi file di configurazione). Tutti i comandi che scrivono o filtrano eventi la usano; il file di configurazione non viene mai modificato, i valori vuoti sono rifiutati e `status` riporta l'identità in uso e la sua provenienza. Più agenti sullo stesso dispositivo possono condividere una configurazione e un Vault senza registrare eventi a nome di un altro agente. Configurazioni ed eventi esistenti non richiedono modifiche.
+- `status` aggiunge `host_hint`: un `environment_id` suggerito in base a variabili dell'host riconosciute (per ora quelle di Antigravity IDE), mai applicato automaticamente, e una `identity_note` quando differisce dall'identità in uso.
 - Skill: controllare `status` prima di registrare eventi e usare `--environment-id` quando la configurazione appartiene a un altro agente.
-- Antigravity: installazione come plugin nativo in Antigravity Desktop, migrazione sicura da un'installazione come skill (collegamenti, junction, backup, ripristino), procedura di aggiornamento manuale e una richiesta per delegare l'installazione all'agente di Antigravity. Profilo dell'ambiente aggiornato distinguendo capacità provate e capacità solo riportate.
+- Antigravity: Desktop, IDE e CLI descritti separatamente; verifica su Windows che distingue un `agy` assente da uno che manca dal PATH; installazione come plugin nativo in Antigravity Desktop e IDE, migrazione sicura da un'installazione come skill (collegamenti, junction, backup, ripristino), procedura di aggiornamento manuale e una richiesta per delegare l'installazione all'agente di Antigravity. Profilo dell'ambiente aggiornato distinguendo capacità provate e capacità solo riportate.
 - Manifest Antigravity: aggiunge `author`, `homepage`, `repository` e `license`; `$schema` resta, perché lo schema pubblicato da Google lo prevede. Il manifest è valido rispetto a quello schema.
 - Marketplace di Claude Code: aggiunge una descrizione (`claude plugin validate` non dà più avvisi).
 - Controllo del pacchetto: verifica chiavi, nome, logo e URL dell'autore del manifest Antigravity.
@@ -19,10 +20,12 @@ Provato:
 
 - Nuovo test di regressione: due ambienti sullo stesso dispositivo e Vault; tutti i comandi che scrivono eventi, opzione prima della variabile e della configurazione, configurazione invariata, sostituzioni vuote rifiutate, file di configurazione delle versioni precedenti.
 - Antigravity Desktop 0.7.0 su Windows 11 (9 dicembre 2026, riferito dall'agente di Antigravity e confermato da schermate): plugin caricato dalla cartella globale dei plugin con versione, logo e comando; migrazione da una cartella di skill collegata senza cancellarne la destinazione; la CLI ha letto un Vault condiviso esistente e ha scritto un profilo d'ambiente valido.
+- Antigravity IDE 0.7.0 su Windows 11 (9 dicembre 2026): stesso plugin globale e stesso `SKILL.md` di Desktop; CLI di AWA funzionante e Vault condiviso leggibile (nessun evento scritto); `agy` 1.5.27 presente nella cartella di Antigravity ma non nel PATH.
+- Suggerimento dall'host: test unitari con le variabili di Antigravity IDE, senza variabili, con una variabile condivisa da più host e con variabili in conflitto.
 
 Non ancora verificato:
 
-- Comandi della CLI di Antigravity (`agy`), installazione da GitHub e aggiornamenti diversi dalla copia della cartella; altri sistemi operativi.
+- Comandi della CLI di Antigravity (`agy`) e installazione nativa con la CLI, installazione da GitHub e aggiornamenti diversi dalla copia della cartella; altri sistemi operativi; stabilità delle variabili dell'host di Antigravity IDE.
 - Installazione e aggiornamenti in Claude Code; aggiornamento di Codex dalla 0.6.2 tramite il marketplace.
 
 ## 0.7.0 — 9 dicembre 2026

@@ -112,7 +112,7 @@ python scripts/awa_cli.py --environment-id antigravity-desktop probe
 
 Precedence, for each of `environment_id` and `device_id`: the option before the command (`--environment-id`, `--device-id`), then the environment variable (`AWA_ENVIRONMENT_ID`, `AWA_DEVICE_ID`), then the configuration file. The override applies to every command that writes or filters events, never changes the configuration file, and cannot be empty. `status` reports the identity in use and where each value came from (`identity_source`: `cli`, `env` or `config`). Init commands ignore overrides and set the stored identity with their own options.
 
-Choose stable, descriptive identifiers (for example `antigravity-desktop`, `claude-code`, `codex-desktop`) and reuse them. Do not derive them automatically from the host: the same machine runs several agents. Events already written keep the identity they were written with; a misattributed event can be retracted and recorded again.
+Choose stable, descriptive identifiers (for example `antigravity-desktop`, `claude-code`, `codex-desktop`) and reuse them. The identity is never derived automatically: the same machine runs several agents. `status` may add a suggestion from recognized host variables (`host_hint`, currently only Antigravity IDE's) and an `identity_note` when it differs from the identity in use; treat it as a hint to confirm, not as proof. Host variables are undocumented, can change between versions and are sometimes shared by different hosts. Without a recognized host, there is no suggestion and the configured identity applies. Events already written keep the identity they were written with; a misattributed event can be retracted and recorded again.
 
 ## Local write safety
 

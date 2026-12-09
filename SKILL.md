@@ -295,7 +295,7 @@ Users should not need to remember run IDs: prefer `pending` / `close-latest` sco
 
 Adapters: with verified local Python and filesystem access to the Vault, use the bundled CLI at `scripts/awa_cli.py` (relative to this skill's folder; `--help` lists the commands). Otherwise follow `references/cloud-adapters.md`. If neither can write to the configured Vault, persistence is `DEGRADED` for the session: say so.
 
-Before recording events with the CLI, check `status`: `environment_id` must name the environment you are running in. The configuration file may belong to another agent on the same device; if it does, pass `--environment-id <this environment>` before the command (or set `AWA_ENVIRONMENT_ID` for the session) instead of editing or re-initializing the configuration. Do not guess an identifier from the host's name; ask the user when it is unclear. See `references/persistence.md`.
+Before recording events with the CLI, check `status`: `environment_id` must name the environment you are running in. The configuration file may belong to another agent on the same device; if it does, pass `--environment-id <this environment>` before the command (or set `AWA_ENVIRONMENT_ID` for the session) instead of editing or re-initializing the configuration. Do not guess an identifier from the host's name; `status` may offer a `host_hint` to confirm, and when it is unclear ask the user. See `references/persistence.md`.
 
 Run events alone do not build resource knowledge. When a closed run yields usable evidence about a model, tool, Skill or pattern, record it as a separate observation; see `references/logging-learning.md`.
 

@@ -244,7 +244,9 @@ def identity_checks():
                                         "cache_db": str(base / "cache.db"), "shared_provider": "GOOGLE_DRIVE"}),
                             encoding="utf-8")
         original_config = cfg_path.read_bytes()
-        clean = {k: v for k, v in os.environ.items() if k not in ("AWA_ENVIRONMENT_ID", "AWA_DEVICE_ID")}
+        from awa_vault import HOST_HINTS
+        ignored = {"AWA_ENVIRONMENT_ID", "AWA_DEVICE_ID", *(var for var, _ in HOST_HINTS)}
+        clean = {k: v for k, v in os.environ.items() if k not in ignored}
 
         def run(args, env_extra=None, expect=0):
             env = dict(clean, AWA_CONFIG_PATH=str(cfg_path), **(env_extra or {}))
@@ -321,6 +323,24 @@ def identity_checks():
             pass
         check(AWAConfig.load(cfg_path).with_identity_overrides(environ={}).identity_source ==
               {"environment_id": "config", "device_id": "config"}, "no override keeps configured identity")
+
+        # Host indicators only suggest an identity; they never change it.
+        from awa_vault import host_environment_hint
+        ide = {"ANTIGRAVITY_AUTH_SUCCESS_APP": "antigravity-ide", "DATA_CLOUD_CURR_IDE_NAME": "antigravityide",
+               "ANTIGRAVITY_VSCODE_HOST": "1"}
+        hint = host_environment_hint(ide)
+        check(hint["suggested_environment_id"] == "antigravity-ide" and hint["applied"] is False and len(hint["evidence"]) == 3,
+              "Antigravity IDE indicators suggest antigravity-ide")
+        check(host_environment_hint({}) is None and host_environment_hint({"CLAUDECODE": "1"}) is None,
+              "no suggestion without recognized indicators")
+        check(host_environment_hint({"ANTIGRAVITY_AUTH_SUCCESS_APP": "antigravity-desktop", "ANTIGRAVITY_VSCODE_HOST": "1"})["suggested_environment_id"] is None,
+              "conflicting indicators give no suggestion")
+        status = run(["status"], ide)
+        check(status["environment_id"] == "codex-desktop" and status["host_hint"]["suggested_environment_id"] == "antigravity-ide"
+              and "antigravity-ide" in status.get("identity_note", ""), "status suggests without applying")
+        status = run(["--environment-id", "antigravity-ide", "status"], ide)
+        check(status["environment_id"] == "antigravity-ide" and "identity_note" not in status, "no note when identity matches")
+        check(run(["status"])["host_hint"] is None, "no host hint outside a recognized host")
 
 
 def validation_checks():

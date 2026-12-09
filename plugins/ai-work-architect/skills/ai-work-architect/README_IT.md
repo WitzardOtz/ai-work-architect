@@ -25,7 +25,7 @@ AWA controlla la configurazione esistente e guida nella scelta di persistenza lo
 
 Non ancora rilasciate; il numero di versione resta 0.7.0 e i pacchetti della v0.7.0 non cambiano.
 
-- Antigravity Desktop: installazione come plugin nativo verificata su Windows 11, con una migrazione sicura dalla vecchia installazione come skill. Vedere il [profilo Antigravity](docs/it/environments/antigravity.md).
+- Antigravity Desktop e IDE: installazione come plugin nativo verificata su Windows 11 (una sola installazione serve entrambi), con una migrazione sicura dalla vecchia installazione come skill. Vedere il [profilo Antigravity](docs/it/environments/antigravity.md).
 - Più agenti sullo stesso dispositivo possono condividere una configurazione e un Vault e registrare comunque gli eventi con il proprio ambiente (`--environment-id` o `AWA_ENVIRONMENT_ID`). Vedere [persistenza](docs/it/references/persistence.md).
 
 ## Ultima versione — v0.7.0, 9 dicembre 2026
@@ -52,7 +52,7 @@ Non ancora rilasciate; il numero di versione resta 0.7.0 e i pacchetti della v0.
 
 ## Ottenere la skill
 
-Per Antigravity, installare AWA come plugin nativo: copiare la cartella `plugins/ai-work-architect/` di questo repository nella cartella globale dei plugin di Antigravity (`%USERPROFILE%\.gemini\config\plugins\` su Windows), riavviare l'app e controllare Plugins → Installed. È verificato in Antigravity Desktop su Windows 11. Se AWA era già installato come skill, seguire prima i passaggi di migrazione, così due copie non sono mai attive e nessuna destinazione di collegamento viene cancellata. Procedura, aggiornamenti e CLI di Antigravity: [profilo Antigravity](docs/it/environments/antigravity.md).
+Per Antigravity, installare AWA come plugin nativo: copiare la cartella `plugins/ai-work-architect/` di questo repository nella cartella globale dei plugin di Antigravity (`%USERPROFILE%\.gemini\config\plugins\` su Windows), riavviare l'app e controllare Plugins → Installed. È verificato in Antigravity Desktop e Antigravity IDE su Windows 11, che condividono quella cartella. Se AWA era già installato come skill, seguire prima i passaggi di migrazione, così due copie non sono mai attive e nessuna destinazione di collegamento viene cancellata. Procedura, aggiornamenti e CLI di Antigravity: [profilo Antigravity](docs/it/environments/antigravity.md).
 
 Scaricare il pacchetto pronto per il proprio ambiente dall'[ultima versione pubblicata](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
 
