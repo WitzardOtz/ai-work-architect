@@ -57,6 +57,7 @@ INCLUDE = [
 SKIP_PARTS = {"__pycache__", ".git", ".github", "dist", "plugins", ".agents"}
 PLUGIN_DIR = Path("plugins") / NAME
 MARKETPLACE = Path(".agents") / "plugins" / "marketplace.json"
+CLAUDE_MARKETPLACE = Path(".claude-plugin") / "marketplace.json"
 SKIP_SUFFIXES = {".pyc", ".pyo", ".db", ".db-shm", ".db-wal", ".zip"}
 FIXED_TIME = (2026, 1, 1, 0, 0, 0)
 
@@ -120,11 +121,24 @@ def marketplace() -> dict:
     }
 
 
+def claude_manifest() -> dict:
+    return {"name": NAME, "version": VERSION,
+            "description": "Plan and verify AI-assisted work across environments.",
+            "author": {"name": "WitzardOtz"}, "homepage": REPO, "license": "Apache-2.0"}
+
+
+def claude_marketplace() -> dict:
+    return {"name": "witzardotz", "owner": {"name": "WitzardOtz"},
+            "plugins": [{"name": NAME, "source": f"./{PLUGIN_DIR.as_posix()}",
+                         "description": claude_manifest()["description"]}]}
+
+
 def plugin_entries() -> dict:
     """Every file of the Codex plugin, as {path inside the plugin: bytes}."""
     entries = {".codex-plugin/plugin.json":
                (json.dumps(plugin_manifest(), ensure_ascii=False, indent=2) + "\n").encode("utf-8"),
-               PLUGIN_ICON: (ROOT / PLUGIN_ICON).read_bytes()}
+               PLUGIN_ICON: (ROOT / PLUGIN_ICON).read_bytes(),
+               ".claude-plugin/plugin.json": (json.dumps(claude_manifest(), indent=2) + "\n").encode("utf-8")}
     for rel in package_files():
         entries[f"skills/{NAME}/{rel.as_posix()}"] = (ROOT / rel).read_bytes()
     return entries
@@ -151,6 +165,9 @@ def sync_plugin_dir() -> dict:
     market = ROOT / MARKETPLACE
     market.parent.mkdir(parents=True, exist_ok=True)
     market.write_text(json.dumps(marketplace(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    claude_market = ROOT / CLAUDE_MARKETPLACE
+    claude_market.parent.mkdir(parents=True, exist_ok=True)
+    claude_market.write_text(json.dumps(claude_marketplace(), indent=2) + "\n", encoding="utf-8")
     return {"files": len(entries), "written": written, "removed": removed}
 
 

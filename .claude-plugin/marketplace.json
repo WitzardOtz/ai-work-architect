@@ -1,0 +1,13 @@
+{
+  "name": "witzardotz",
+  "owner": {
+    "name": "WitzardOtz"
+  },
+  "plugins": [
+    {
+      "name": "ai-work-architect",
+      "source": "./plugins/ai-work-architect",
+      "description": "Plan and verify AI-assisted work across environments."
+    }
+  ]
+}

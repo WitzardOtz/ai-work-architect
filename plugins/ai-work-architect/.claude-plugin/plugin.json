@@ -1,0 +1,10 @@
+{
+  "name": "ai-work-architect",
+  "version": "0.6.2",
+  "description": "Plan and verify AI-assisted work across environments.",
+  "author": {
+    "name": "WitzardOtz"
+  },
+  "homepage": "https://github.com/WitzardOtz/ai-work-architect",
+  "license": "Apache-2.0"
+}
