@@ -11,6 +11,16 @@ A cloud client may not have local shell/filesystem access. Shared persistence th
 3. read a few targeted immutable event files if more detail is needed;
 4. never enumerate/read the entire Vault into context.
 
+### Reading lessons
+
+Lessons (pattern and skill observations) are in `index/patterns.json`, one entry per observation with `source_event_id`, `outcome`, `applies_when`, `notes`, `lesson`, `environment_key` (the environment the lesson is about) and `recorded_by` (who recorded it).
+
+1. Read `index/patterns.json` and `index/manifest.json`.
+2. Apply retractions: list the `event.retracted` events (file names contain `__event.retracted__`) and drop every entry whose `source_event_id` is a retracted `target_event_id`. The index may predate a retraction.
+3. The index may also predate new lessons: if the answer needs the latest ones, also read the `pattern.observed` and `skill.observed` events that occurred after `generated_at` in the manifest (file names start with the event's ULID, which sorts by time).
+4. If `patterns.json` is missing, read the `pattern.observed` and `skill.observed` events directly, then apply step 2.
+5. Filter by task family (stored in lowercase, spaces and hyphens as `_`) and by `environment_key`; keep the provenance when reporting a lesson.
+
 ## Write pattern
 
 When the connector supports file creation:

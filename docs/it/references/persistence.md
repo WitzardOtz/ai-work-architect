@@ -126,6 +126,7 @@ I file sotto `index/` sono ricostruibili e mai canonici. Viste utili:
 - `recent-runs.json`
 - `environments.json`
 - `capability-view.json`
+- `patterns.json` (osservazioni di pattern e di skill)
 - `manifest.json`
 
 I lettori cloud devono preferire indici o ricerca, poi letture mirate degli eventi.

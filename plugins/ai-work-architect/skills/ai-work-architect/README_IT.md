@@ -26,6 +26,7 @@ AWA controlla la configurazione esistente e guida nella scelta di persistenza lo
 Non ancora rilasciate; il numero di versione resta 0.7.0 e i pacchetti della v0.7.0 non cambiano.
 
 - Antigravity Desktop, IDE e CLI: installazione come plugin nativo verificata su Windows 11 (una sola installazione serve tutti e tre), con una migrazione sicura dalla vecchia installazione come skill. Vedere il [profilo Antigravity](docs/it/environments/antigravity.md).
+- Riuso della conoscenza: le lezioni registrate in un ambiente (restrizioni, fallimenti, soluzioni, condizioni) vengono restituite agli altri da `query-context` e `index/patterns.json`, con chi le ha registrate e l'ambiente a cui si riferiscono. Vedere [registrazione e apprendimento](docs/it/references/logging-learning.md).
 - Più agenti sullo stesso dispositivo possono condividere una configurazione e un Vault e registrare comunque gli eventi con il proprio ambiente (`--environment-id` o `AWA_ENVIRONMENT_ID`). Vedere [persistenza](docs/it/references/persistence.md).
 
 ## Ultima versione — v0.7.0, 9 dicembre 2026

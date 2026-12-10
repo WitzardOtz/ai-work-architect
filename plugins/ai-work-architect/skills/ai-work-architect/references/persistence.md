@@ -126,6 +126,7 @@ Files under `index/` are rebuildable and never canonical. Useful views include:
 - `recent-runs.json`
 - `environments.json`
 - `capability-view.json`
+- `patterns.json` (pattern and skill observations)
 - `manifest.json`
 
 Cloud readers should prefer an index/search first, then targeted event reads.
