@@ -9,7 +9,7 @@ description: >-
 
 [English](SKILL.md) | [Italiano](docs/it/SKILL_IT.md)
 
-Version: 0.7.0
+Version: 0.7.1
 
 ## Mission
 

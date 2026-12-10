@@ -1,6 +1,6 @@
 {
   "name": "ai-work-architect",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Plan AI-assisted work before execution: decompose it, route each step to verified models, tools and effort, and keep project continuity.",
   "author": {
     "name": "WitzardOtz",

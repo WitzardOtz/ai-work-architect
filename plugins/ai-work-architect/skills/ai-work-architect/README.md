@@ -1,4 +1,4 @@
-# AI Work Architect v0.7.0
+# AI Work Architect v0.7.1
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -23,15 +23,14 @@ The company wizard is conversational guidance followed by the host agent, not a 
 
 At first use, AWA checks for existing configuration and guides you through local or shared persistence when needed. Google Drive is optional. The agent verifies the available storage adapter, reports any access limitations, and resumes your task. Existing healthy profiles are reused without repeating setup. See [guided setup](references/first-run-setup.md).
 
-## Changes on `main` after v0.7.0
-
-Not yet released; the version number stays 0.7.0 and the v0.7.0 packages are unchanged.
+## Latest release — v0.7.1, 10 December 2026
 
 - Antigravity Desktop, IDE and CLI: native plugin installation verified on Windows 11 (one installation serves all three), with a safe migration from the older skill installation. See the [Antigravity profile](environments/antigravity.md).
 - Knowledge reuse: lessons recorded in one environment (restrictions, failures, solutions, conditions) are returned to the others by `query-context` and `index/patterns.json`, with who recorded them and which environment they apply to. See [logging and learning](references/logging-learning.md).
 - Several agents on one device can share one configuration and Vault and still record events under their own environment (`--environment-id` or `AWA_ENVIRONMENT_ID`). See [persistence](references/persistence.md).
+- The skill description is now under 500 characters, the limit for ChatGPT skills; the package check enforces it.
 
-## Latest release — v0.7.0, 9 December 2026
+### v0.7.0, 9 December 2026
 
 - One repository, three plugin catalogs: a GitHub marketplace for Claude Code, the existing Codex marketplace, and a manifest for Antigravity CLI, all generated from the same skill sources. See [Get the skill](#get-the-skill).
 - Installation from GitHub is verified in the Codex desktop app; Claude Code and Antigravity installations are not yet tested in the real clients.
@@ -274,9 +273,9 @@ python tests/package_check.py
 Expected:
 
 ```text
-AWA v0.7.0 smoke test: PASS
-AWA v0.7.0 regression test: PASS
-AWA v0.7.0 package check: PASS
+AWA v0.7.1 smoke test: PASS
+AWA v0.7.1 regression test: PASS
+AWA v0.7.1 package check: PASS
 ```
 
 The first two exercise the runtime in temporary folders. The third checks the package structure: frontmatter, local links, language pairs and version consistency.

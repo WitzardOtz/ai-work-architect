@@ -2,9 +2,7 @@
 
 [English](CHANGELOG.md) | [Italiano](docs/it/CHANGELOG.md)
 
-## Unreleased
-
-Changes on `main` after the v0.7.0 tag. The version number stays 0.7.0; the published v0.7.0 packages are unchanged.
+## 0.7.1 — 2026-12-10
 
 Implemented:
 
