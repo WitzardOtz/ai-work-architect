@@ -1,4 +1,4 @@
-# AI Work Architect v0.7.0
+# AI Work Architect v0.7.1
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -21,15 +21,14 @@ Il wizard aziendale è una guida conversazionale seguita dall'agente host, non u
 
 AWA controlla la configurazione esistente e guida nella scelta di persistenza locale o condivisa quando necessario. Google Drive è opzionale. L'agente verifica l'adattatore disponibile, segnala limiti di accesso e riprende il task. I profili funzionanti vengono riutilizzati senza ripetere il setup. Vedere [configurazione iniziale](docs/it/references/first-run-setup.md).
 
-## Modifiche su `main` dopo la v0.7.0
-
-Non ancora rilasciate; il numero di versione resta 0.7.0 e i pacchetti della v0.7.0 non cambiano.
+## Ultima versione — v0.7.1, 10 dicembre 2026
 
 - Antigravity Desktop, IDE e CLI: installazione come plugin nativo verificata su Windows 11 (una sola installazione serve tutti e tre), con una migrazione sicura dalla vecchia installazione come skill. Vedere il [profilo Antigravity](docs/it/environments/antigravity.md).
 - Riuso della conoscenza: le lezioni registrate in un ambiente (restrizioni, fallimenti, soluzioni, condizioni) vengono restituite agli altri da `query-context` e `index/patterns.json`, con chi le ha registrate e l'ambiente a cui si riferiscono. Vedere [registrazione e apprendimento](docs/it/references/logging-learning.md).
 - Più agenti sullo stesso dispositivo possono condividere una configurazione e un Vault e registrare comunque gli eventi con il proprio ambiente (`--environment-id` o `AWA_ENVIRONMENT_ID`). Vedere [persistenza](docs/it/references/persistence.md).
+- La descrizione della skill ora sta sotto i 500 caratteri, il limite delle skill di ChatGPT; il controllo del pacchetto lo verifica.
 
-## Ultima versione — v0.7.0, 9 dicembre 2026
+### v0.7.0, 9 dicembre 2026
 
 - Un solo repository, tre cataloghi di plugin: un marketplace GitHub per Claude Code, il marketplace Codex già esistente e un manifest per Antigravity CLI, tutti generati dagli stessi file della skill. Vedere [Ottenere la skill](#ottenere-la-skill).
 - L'installazione da GitHub è verificata nell'app desktop di Codex; le installazioni in Claude Code e Antigravity non sono ancora state provate nei client reali.
@@ -271,9 +270,9 @@ python tests/package_check.py
 Risultati attesi:
 
 ```text
-AWA v0.7.0 smoke test: PASS
-AWA v0.7.0 regression test: PASS
-AWA v0.7.0 package check: PASS
+AWA v0.7.1 smoke test: PASS
+AWA v0.7.1 regression test: PASS
+AWA v0.7.1 package check: PASS
 ```
 
 I primi due esercitano il runtime in cartelle temporanee. Il terzo controlla la struttura del pacchetto: metadati iniziali, link locali, coppie linguistiche e coerenza della versione.

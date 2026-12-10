@@ -2,9 +2,7 @@
 
 [English](../../CHANGELOG.md) | [Italiano](CHANGELOG.md)
 
-## Non ancora rilasciato
-
-Modifiche su `main` dopo il tag v0.7.0. Il numero di versione resta 0.7.0; i pacchetti pubblicati della v0.7.0 non cambiano.
+## 0.7.1 — 10 dicembre 2026
 
 Implementato:
 
