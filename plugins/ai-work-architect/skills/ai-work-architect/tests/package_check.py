@@ -58,8 +58,9 @@ def check_frontmatter():
     if not desc:
         return err("SKILL.md: missing description")
     value = " ".join((desc.group(1) or desc.group(2)).split())
-    if not 1 <= len(value) <= 1024:
-        err(f"SKILL.md: description length {len(value)} outside 1..1024")
+    # ChatGPT rejects skill descriptions longer than 500 characters (observed 2026-12-10).
+    if not 1 <= len(value) <= 500:
+        err(f"SKILL.md: description length {len(value)} outside 1..500 (ChatGPT limit)")
     if "<" in value or ">" in value:
         err("SKILL.md: description must not contain angle brackets")
     if not (ROOT / manifest["entrypoint"]).is_file():
