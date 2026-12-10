@@ -147,6 +147,7 @@ def main():
     validation_checks()
     identity_checks()
     probe_checks()
+    knowledge_checks()
     print(f"AWA v{VERSION} regression test: PASS")
 
 
@@ -230,6 +231,47 @@ def retraction_checks():
                 check(projection_snapshot(other) == expected, f"rebuild reproduces retractions ({label})")
             finally:
                 other.close()
+
+
+def knowledge_checks():
+    """Observations are readable back with their provenance; L4a runs on an isolated Vault."""
+    from awa_vault import parse_lesson_notes
+    parsed = parse_lesson_notes("applies_when: Vault outside workspace; scope: session; observed: blocked; a; b; "
+                                "solution: ask for an exception; avoid: hand edits; evidence: run R_1")
+    check(parsed == {"applies_when": "Vault outside workspace", "scope": "session", "observed": "blocked; a; b",
+                     "solution": "ask for an exception", "avoid": "hand edits", "evidence": "run R_1"},
+          f"note convention parsed, ';' kept inside values: {parsed}")
+    check(parse_lesson_notes("free text without keys") == {} and parse_lesson_notes(None) == {}, "free notes tolerated")
+    with tempfile.TemporaryDirectory() as td:
+        base = Path(td)
+        v = AWAVault(AWAConfig(mode="LOCAL", vault_root=str(base / "vault"), device_id="PC-K", environment_id="writer",
+                               config_path=base / "k.json", cache_db=str(base / "k.db")))
+        try:
+            v.observe_capability(resource_id="m", task_family="research", capability="c", assessment="ok",
+                                 confidence="LOW", evidence_type="test", configuration={"effort": "low"},
+                                 metrics={"n": 1}, notes="observed: fine")
+            old_style = v.write_event("pattern.observed", task_family="research", payload={
+                "observation_id": "PO_OLD", "pattern_id": "old", "version": "1", "environment_key": "PC-K__writer",
+                "task_family": "research", "outcome": "VALIDATED", "metrics": {}, "notes": None,
+                "observed_at": "2026-11-01T00:00:00Z"})
+            ctx = v.query_context(task_family="research")
+            cap = ctx["resource_observations"][0]
+            legacy_keys = {"resource_id", "environment_key", "task_family", "capability", "assessment", "confidence",
+                           "evidence_type", "observed_at"}
+            check(legacy_keys <= set(cap) and cap["configuration"] == {"effort": "low"} and cap["metrics"] == {"n": 1}
+                  and cap["notes"] == "observed: fine" and cap["source_event_id"], "capability observations complete and compatible")
+            old = ctx["pattern_observations"][0]
+            check(old["pattern_id"] == "old" and old["applies_when"] is None and old["lesson"] == {}
+                  and old["source_event_id"] == old_style["event_id"], "observations written before 0.7.1 readable")
+            v.compact()
+            view = json.loads((base / "vault" / "index" / "capability-view.json").read_text(encoding="utf-8"))
+            check(legacy_keys <= set(view[0]) and view[0]["notes"] == "observed: fine", "capability-view keeps old fields, adds notes")
+        finally:
+            v.close()
+    sys.path.insert(0, str(ROOT / "tests"))
+    from l4a_test import run_l4a
+    matrix = run_l4a(verbose=False)
+    check(not matrix.failed, f"L4a: {matrix.failed}")
 
 
 def probe_checks():

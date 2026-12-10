@@ -238,6 +238,28 @@ def check_event_file(path: Path) -> Dict[str, Any]:
     return {**result, "valid": not errors, "errors": errors}
 
 
+LESSON_KEYS = ("applies_when", "scope", "observed", "solution", "avoid", "evidence")
+_LESSON_SPLIT = re.compile(r";\s*(?=(?:%s)\s*:)" % "|".join(LESSON_KEYS))
+_LESSON_PART = re.compile(r"\s*(%s)\s*:\s*(.*)\Z" % "|".join(LESSON_KEYS), re.S)
+
+
+def parse_lesson_notes(notes: Any) -> Dict[str, str]:
+    """Read the note convention ``applies_when: ...; observed: ...; solution: ...``.
+
+    Only the known keys open a new field, so a ';' inside a value is kept.
+    Text that does not follow the convention yields an empty dict; the raw
+    notes are always returned alongside.
+    """
+    if not isinstance(notes, str) or not notes.strip():
+        return {}
+    out: Dict[str, str] = {}
+    for part in _LESSON_SPLIT.split(notes.strip()):
+        m = _LESSON_PART.match(part)
+        if m:
+            out[m.group(1)] = m.group(2).strip().rstrip(";").strip()
+    return out
+
+
 def atomic_write_json(path: Path, data: Any, *, replace_existing: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.parent / f".tmp-{new_ulid()}-{path.name}"
@@ -881,7 +903,8 @@ class AWAVault:
                            configuration: Optional[Dict[str, Any]] = None,
                            metrics: Optional[Dict[str, Any]] = None,
                            notes: Optional[str] = None,
-                           environment_key: Optional[str] = None) -> Dict[str, Any]:
+                           environment_key: Optional[str] = None,
+                           applies_when: Optional[str] = None) -> Dict[str, Any]:
         payload = {
             "observation_id": f"O_{new_ulid()}",
             "resource_id": resource_id,
@@ -896,22 +919,98 @@ class AWAVault:
             "notes": notes,
             "observed_at": now_iso(),
         }
+        if applies_when:
+            payload["applies_when"] = applies_when
         return self.write_event("capability.observed", task_family=task_family,
                                 summary=f"{resource_id}: {capability}={assessment}", payload=payload)
 
-    def observe_skill(self, *, skill_id: str, version: str, task_family: Optional[str], outcome: str,
-                      metrics: Optional[Dict[str, Any]] = None, notes: Optional[str] = None) -> Dict[str, Any]:
-        payload = {"observation_id": f"SO_{new_ulid()}", "skill_id": skill_id, "version": version,
-                   "environment_key": self.config.environment_key, "task_family": normalize_token(task_family),
+    def _generic_payload(self, prefix: str, id_key: str, object_id: str, version: str, task_family: Optional[str],
+                         outcome: str, metrics: Optional[Dict[str, Any]], notes: Optional[str],
+                         environment_key: Optional[str], applies_when: Optional[str]) -> Dict[str, Any]:
+        # The event header records who writes; environment_key names the environment the observation is about.
+        payload = {"observation_id": f"{prefix}_{new_ulid()}", id_key: object_id, "version": version,
+                   "environment_key": (environment_key or "").strip() or self.config.environment_key,
+                   "task_family": normalize_token(task_family),
                    "outcome": outcome, "metrics": metrics or {}, "notes": notes, "observed_at": now_iso()}
+        if applies_when:
+            payload["applies_when"] = applies_when
+        return payload
+
+    def observe_skill(self, *, skill_id: str, version: str, task_family: Optional[str], outcome: str,
+                      metrics: Optional[Dict[str, Any]] = None, notes: Optional[str] = None,
+                      environment_key: Optional[str] = None, applies_when: Optional[str] = None) -> Dict[str, Any]:
+        payload = self._generic_payload("SO", "skill_id", skill_id, version, task_family, outcome, metrics, notes,
+                                        environment_key, applies_when)
         return self.write_event("skill.observed", task_family=task_family, summary=f"skill {skill_id} {outcome}", payload=payload)
 
     def observe_pattern(self, *, pattern_id: str, version: str, task_family: Optional[str], outcome: str,
-                        metrics: Optional[Dict[str, Any]] = None, notes: Optional[str] = None) -> Dict[str, Any]:
-        payload = {"observation_id": f"PO_{new_ulid()}", "pattern_id": pattern_id, "version": version,
-                   "environment_key": self.config.environment_key, "task_family": normalize_token(task_family),
-                   "outcome": outcome, "metrics": metrics or {}, "notes": notes, "observed_at": now_iso()}
+                        metrics: Optional[Dict[str, Any]] = None, notes: Optional[str] = None,
+                        environment_key: Optional[str] = None, applies_when: Optional[str] = None) -> Dict[str, Any]:
+        payload = self._generic_payload("PO", "pattern_id", pattern_id, version, task_family, outcome, metrics, notes,
+                                        environment_key, applies_when)
         return self.write_event("pattern.observed", task_family=task_family, summary=f"pattern {pattern_id} {outcome}", payload=payload)
+
+    # ---------- reading observations back ----------
+    @staticmethod
+    def _lesson_fields(payload: Dict[str, Any]) -> Dict[str, Any]:
+        lesson = parse_lesson_notes(payload.get("notes"))
+        return {"applies_when": payload.get("applies_when") or lesson.get("applies_when"),
+                "lesson": lesson, "notes": payload.get("notes")}
+
+    def _env_filter(self, column: str, environment_key: Optional[str], clauses: List[str], params: List[Any]) -> None:
+        if environment_key:
+            clauses.append(f"lower({column})=lower(?)"); params.append(environment_key)
+
+    def resource_observations(self, *, task_family: Optional[str] = None, capability: Optional[str] = None,
+                              environment_key: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
+        clauses, params = ["1=1"], []  # type: List[str], List[Any]
+        if task_family:
+            clauses.append("o.task_family=?"); params.append(normalize_token(task_family))
+        if capability:
+            clauses.append("o.capability=?"); params.append(normalize_token(capability))
+        self._env_filter("o.environment_key", environment_key, clauses, params)
+        rows = self.conn.execute(
+            f"""SELECT o.resource_id,o.environment_key,o.task_family,o.capability,o.assessment,o.confidence,o.evidence_type,
+                       o.observed_at,o.configuration_json,o.metrics_json,o.source_event_id,
+                       e.payload_json AS event_payload,e.environment AS recorded_environment,e.device_id AS recorded_device
+                FROM resource_observations o LEFT JOIN events e ON e.event_id=o.source_event_id
+                WHERE {' AND '.join(clauses)} ORDER BY o.observed_at DESC, o.observation_id DESC LIMIT ?""",
+            (*params, limit)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            payload = json.loads(d.pop("event_payload") or "{}")
+            d["configuration"] = json.loads(d.pop("configuration_json") or "{}")
+            d["metrics"] = json.loads(d.pop("metrics_json") or "{}")
+            d["recorded_by"] = {"environment": d.pop("recorded_environment"), "device_id": d.pop("recorded_device")}
+            d.update(self._lesson_fields(payload))
+            out.append(d)
+        return out
+
+    def generic_observations(self, kind: str, *, task_family: Optional[str] = None,
+                             environment_key: Optional[str] = None, limit: int = 5) -> List[Dict[str, Any]]:
+        """Pattern or skill observations still in effect (retracted ones are never projected)."""
+        clauses, params = ["g.kind=?"], [kind]  # type: List[str], List[Any]
+        if task_family:
+            clauses.append("g.task_family=?"); params.append(normalize_token(task_family))
+        self._env_filter("g.environment_key", environment_key, clauses, params)
+        rows = self.conn.execute(
+            f"""SELECT g.observation_id,g.object_id,g.environment_key,g.task_family,g.outcome,g.payload_json,g.observed_at,
+                       g.source_event_id,e.environment AS recorded_environment,e.device_id AS recorded_device
+                FROM generic_observations g LEFT JOIN events e ON e.event_id=g.source_event_id
+                WHERE {' AND '.join(clauses)} ORDER BY g.observed_at DESC, g.observation_id DESC LIMIT ?""",
+            (*params, limit)).fetchall()
+        out = []
+        for r in rows:
+            payload = json.loads(r["payload_json"] or "{}")
+            item = {"kind": kind, f"{kind}_id": r["object_id"], "version": payload.get("version"),
+                    "outcome": r["outcome"], "environment_key": r["environment_key"], "task_family": r["task_family"],
+                    "metrics": payload.get("metrics") or {}, "observed_at": r["observed_at"],
+                    "observation_id": r["observation_id"], "source_event_id": r["source_event_id"],
+                    "recorded_by": {"environment": r["recorded_environment"], "device_id": r["recorded_device"]}}
+            item.update(self._lesson_fields(payload))
+            out.append(item)
+        return out
 
     # ---------- compact views ----------
     def _atomic_index(self, name: str, data: Any) -> Path:
@@ -923,46 +1022,50 @@ class AWAVault:
         new_count = self.scan_new_events()
         pending = self.pending(limit=1000)
         recent = [dict(r) for r in self.conn.execute(
-            "SELECT run_id,project_id,task_family,environment,device_id,description,status,outcome,started_at,ended_at,updated_at FROM run_state ORDER BY updated_at DESC LIMIT ?",
+            "SELECT run_id,project_id,task_family,environment,device_id,description,status,outcome,started_at,ended_at,updated_at,failure_mode,notes FROM run_state ORDER BY updated_at DESC LIMIT ?",
             (recent_limit,)).fetchall()]
         envs = self.environment_profiles()
-        # Compact capability view: latest 200 observations, deliberately not a giant registry dump.
-        caps = [dict(r) for r in self.conn.execute(
-            "SELECT resource_id,environment_key,task_family,capability,assessment,confidence,evidence_type,observed_at FROM resource_observations ORDER BY observed_at DESC LIMIT 200"
-        ).fetchall()]
+        # Compact views: latest 200 observations each, deliberately not a giant registry dump.
+        caps = self.resource_observations(limit=200)
+        lessons = self.generic_observations("pattern", limit=200) + self.generic_observations("skill", limit=200)
         paths = {
             "pending": str(self._atomic_index("pending.json", pending)),
             "recent_runs": str(self._atomic_index("recent-runs.json", recent)),
             "environments": str(self._atomic_index("environments.json", envs)),
             "capabilities": str(self._atomic_index("capability-view.json", caps)),
+            "patterns": str(self._atomic_index("patterns.json", lessons)),
         }
         meta = {"schema_version": "0.4", "generated_at": now_iso(), "new_events_ingested": new_count,
                 "event_count": self.conn.execute("SELECT COUNT(*) FROM events").fetchone()[0],
-                "run_count": self.conn.execute("SELECT COUNT(*) FROM run_state").fetchone()[0]}
+                "run_count": self.conn.execute("SELECT COUNT(*) FROM run_state").fetchone()[0],
+                "retracted_count": self.conn.execute("SELECT COUNT(*) FROM retractions").fetchone()[0],
+                "indexes": sorted(Path(v).name for v in paths.values())}
         self._atomic_index("manifest.json", meta)
         return {"ok": True, "meta": meta, "paths": paths}
 
     def query_context(self, *, task_family: Optional[str] = None, capability: Optional[str] = None,
-                      current_environment_only: bool = False, limit: int = 5) -> Dict[str, Any]:
+                      current_environment_only: bool = False, environment_key: Optional[str] = None,
+                      limit: int = 5) -> Dict[str, Any]:
+        """Compact evidence for a decision.
+
+        Observations are filtered by the environment they apply to: ``environment_key``
+        when given, otherwise the current environment when ``current_environment_only``
+        is set. Runs are filtered by the environment that ran them.
+        """
         self.scan_new_events()
         tf = normalize_token(task_family)
-        cap = normalize_token(capability)
         run_clauses = ["1=1"]; run_params: List[Any] = []
         if tf:
             run_clauses.append("task_family=?"); run_params.append(tf)
         if current_environment_only:
             run_clauses.append("lower(environment)=lower(?)"); run_params.append(self.config.environment_id)
         runs = [dict(r) for r in self.conn.execute(
-            f"SELECT run_id,project_id,task_family,environment,device_id,description,outcome,updated_at FROM run_state WHERE {' AND '.join(run_clauses)} ORDER BY updated_at DESC LIMIT ?",
+            f"SELECT run_id,project_id,task_family,environment,device_id,description,outcome,failure_mode,notes,updated_at FROM run_state WHERE {' AND '.join(run_clauses)} ORDER BY updated_at DESC LIMIT ?",
             (*run_params, limit)).fetchall()]
-        obs_clauses = ["1=1"]; obs_params: List[Any] = []
-        if tf:
-            obs_clauses.append("task_family=?"); obs_params.append(tf)
-        if cap:
-            obs_clauses.append("capability=?"); obs_params.append(cap)
-        observations = [dict(r) for r in self.conn.execute(
-            f"SELECT resource_id,environment_key,task_family,capability,assessment,confidence,evidence_type,observed_at FROM resource_observations WHERE {' AND '.join(obs_clauses)} ORDER BY observed_at DESC LIMIT ?",
-            (*obs_params, limit)).fetchall()]
+        obs_env = environment_key or (self.config.environment_key if current_environment_only else None)
+        observations = self.resource_observations(task_family=tf, capability=capability, environment_key=obs_env, limit=limit)
+        patterns = self.generic_observations("pattern", task_family=tf, environment_key=obs_env, limit=limit)
+        skills = self.generic_observations("skill", task_family=tf, environment_key=obs_env, limit=limit)
         current_key = self.config.environment_key
         row = self.conn.execute("SELECT * FROM environment_profiles WHERE environment_key=?", (current_key,)).fetchone()
         current_profile = None
@@ -978,6 +1081,8 @@ class AWAVault:
             "current_environment": current_profile,
             "relevant_runs": runs,
             "resource_observations": observations,
+            "pattern_observations": patterns,
+            "skill_observations": skills,
             "known_alternate_environments": alternates,
         }
 

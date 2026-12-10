@@ -113,7 +113,8 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--configuration")
     x.add_argument("--metrics")
     x.add_argument("--notes")
-    x.add_argument("--environment-key")
+    x.add_argument("--environment-key", help="Environment the observation applies to (default: this environment)")
+    x.add_argument("--applies-when", help="Conditions under which the observation holds")
 
     x = sub.add_parser("observe-skill")
     x.add_argument("--skill-id", required=True)
@@ -122,6 +123,8 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--outcome", required=True)
     x.add_argument("--metrics")
     x.add_argument("--notes")
+    x.add_argument("--environment-key", help="Environment the observation applies to (default: this environment)")
+    x.add_argument("--applies-when", help="Conditions under which the observation holds")
 
     x = sub.add_parser("observe-pattern")
     x.add_argument("--pattern-id", required=True)
@@ -130,6 +133,8 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--outcome", required=True)
     x.add_argument("--metrics")
     x.add_argument("--notes")
+    x.add_argument("--environment-key", help="Environment the observation applies to (default: this environment)")
+    x.add_argument("--applies-when", help="Conditions under which the observation holds")
 
     x = sub.add_parser("retract", help="Exclude one event from every view by writing a retraction event")
     x.add_argument("event_id", help="event_id (ULID) of the event to retract")
@@ -144,6 +149,7 @@ def parser() -> argparse.ArgumentParser:
     x.add_argument("--task-family")
     x.add_argument("--capability")
     x.add_argument("--current-environment-only", action="store_true")
+    x.add_argument("--environment-key", help="Only observations that apply to this environment key")
     x.add_argument("--limit", type=int, default=5)
     return p
 
@@ -236,20 +242,24 @@ def run(args: argparse.Namespace) -> None:
             emit(vault.observe_capability(resource_id=args.resource_id, task_family=args.task_family, capability=args.capability,
                                            assessment=args.assessment, confidence=args.confidence, evidence_type=args.evidence_type,
                                            configuration=parse_json_arg(args.configuration), metrics=parse_json_arg(args.metrics),
-                                           notes=args.notes, environment_key=args.environment_key))
+                                           notes=args.notes, environment_key=args.environment_key,
+                                           applies_when=args.applies_when))
         elif args.cmd == "observe-skill":
             emit(vault.observe_skill(skill_id=args.skill_id, version=args.version, task_family=args.task_family,
-                                     outcome=args.outcome, metrics=parse_json_arg(args.metrics), notes=args.notes))
+                                     outcome=args.outcome, metrics=parse_json_arg(args.metrics), notes=args.notes,
+                                     environment_key=args.environment_key, applies_when=args.applies_when))
         elif args.cmd == "observe-pattern":
             emit(vault.observe_pattern(pattern_id=args.pattern_id, version=args.version, task_family=args.task_family,
-                                       outcome=args.outcome, metrics=parse_json_arg(args.metrics), notes=args.notes))
+                                       outcome=args.outcome, metrics=parse_json_arg(args.metrics), notes=args.notes,
+                                       environment_key=args.environment_key, applies_when=args.applies_when))
         elif args.cmd == "retract":
             emit(vault.retract(args.event_id, reason=args.reason))
         elif args.cmd == "retracted":
             emit(vault.retractions())
         elif args.cmd == "query-context":
             emit(vault.query_context(task_family=args.task_family, capability=args.capability,
-                                     current_environment_only=args.current_environment_only, limit=args.limit))
+                                     current_environment_only=args.current_environment_only,
+                                     environment_key=args.environment_key, limit=args.limit))
         else:
             raise SystemExit(f"unsupported command: {args.cmd}")
     finally:

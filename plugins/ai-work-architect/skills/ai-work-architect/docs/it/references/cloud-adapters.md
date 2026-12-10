@@ -11,6 +11,16 @@ Un client cloud può non avere shell o filesystem locali. La persistenza condivi
 3. Leggere pochi file di eventi immutabili mirati se servono dettagli.
 4. Non enumerare o leggere nel contesto l'intero Vault.
 
+### Leggere le lezioni
+
+Le lezioni (osservazioni di pattern e di skill) sono in `index/patterns.json`, una voce per osservazione con `source_event_id`, `outcome`, `applies_when`, `notes`, `lesson`, `environment_key` (l'ambiente a cui la lezione si riferisce) e `recorded_by` (chi l'ha registrata).
+
+1. Leggere `index/patterns.json` e `index/manifest.json`.
+2. Applicare i ritiri: elencare gli eventi `event.retracted` (il nome del file contiene `__event.retracted__`) ed escludere ogni voce il cui `source_event_id` è un `target_event_id` ritirato. L'indice può essere precedente a un ritiro.
+3. L'indice può anche essere precedente a lezioni nuove: se la risposta richiede le più recenti, leggere anche gli eventi `pattern.observed` e `skill.observed` avvenuti dopo `generated_at` nel manifest (i nomi dei file iniziano con l'ULID dell'evento, che è ordinato nel tempo).
+4. Se `patterns.json` manca, leggere direttamente gli eventi `pattern.observed` e `skill.observed`, poi applicare il passo 2.
+5. Filtrare per famiglia di task (salvata in minuscolo, con spazi e trattini come `_`) e per `environment_key`; riportare sempre la provenienza quando si cita una lezione.
+
 ## Scrittura
 
 Quando il connettore permette di creare file:

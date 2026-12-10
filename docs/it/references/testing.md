@@ -19,6 +19,7 @@ Controlli minimi:
 11. Verificare che `validate-event` accetti un file di evento scritto da ciascun ambiente e che entrambi gli ambienti riportino per quel file lo stesso SHA-256.
 12. Dopo `retract` su un evento di prova, verificare che `env-list`, `pending` e `compact` non lo mostrino più e che il file originale sia invariato.
 13. Verificare che due ambienti dello stesso dispositivo, con una configurazione e un Vault condivisi, registrino gli eventi con la propria identità tramite `--environment-id` o `AWA_ENVIRONMENT_ID`, e che il file di configurazione resti invariato.
+14. Riuso della conoscenza (L4a): `python tests/l4a_test.py` registra cinque lezioni in un Vault isolato e le recupera da un'altra identità tramite `query-context`, gli indici e un lettore simulato senza CLI, compresi un ritiro e una ricostruzione della cache. Non tocca mai un Vault reale.
 
 La validazione reale deve includere:
 
