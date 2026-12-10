@@ -19,6 +19,7 @@ Implementato:
 - Manifest Antigravity: aggiunge `author`, `homepage`, `repository` e `license`; `$schema` resta, perché lo schema pubblicato da Google lo prevede. Il manifest è valido rispetto a quello schema.
 - Marketplace di Claude Code: aggiunge una descrizione (`claude plugin validate` non dà più avvisi).
 - Controllo del pacchetto: verifica chiavi, nome, logo e URL dell'autore del manifest Antigravity.
+- Descrizione della skill accorciata a 498 caratteri: ChatGPT rifiuta descrizioni più lunghe di 500. Il controllo del pacchetto ora impone 500 invece di 1024.
 
 Provato:
 

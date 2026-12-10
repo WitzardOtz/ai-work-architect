@@ -19,6 +19,7 @@ Implemented:
 - Antigravity manifest: adds `author`, `homepage`, `repository` and `license`; `$schema` is kept, since Google's published schema lists it. The manifest validates against that schema.
 - Claude Code marketplace: adds a description (`claude plugin validate` no longer warns).
 - Package check: verifies the Antigravity manifest's keys, name, logo and author URL.
+- Skill description shortened to 498 characters: ChatGPT rejects descriptions longer than 500. The package check now enforces 500 instead of 1024.
 
 Tested:
 
