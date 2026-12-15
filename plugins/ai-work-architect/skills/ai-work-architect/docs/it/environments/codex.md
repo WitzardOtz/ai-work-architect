@@ -17,3 +17,8 @@ Verificare, senza presumere:
 - runtime per test e build.
 
 Scrivere codice ed eseguire test sono capacità distinte dal ragionamento generico. Assegnare i test deterministici all'ambiente che può effettivamente eseguirli.
+
+## Note 0.8.0 su routing e sottoagenti
+
+- **Ereditarietà dei sottoagenti e costi**: Evitare di lanciare worker separati per microtask banali che ereditano il modello principale senza vantaggi economici; valutare prima lotti omogenei, `N:1_merged` o script Python deterministici nel Pre-delegation Routing Gate.
+- **Ispezione read-only**: Usare `python scripts/awa_cli.py --read-only --vault <path> query-context` per consultare un Vault condiviso senza alterare configurazione o cache SQLite.

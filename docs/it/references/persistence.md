@@ -1,142 +1,71 @@
-# Architettura della persistenza
+# Persistenza, consultazione in sola lettura e modello a eventi sicuro per la sincronizzazione
 
 [English](../../../references/persistence.md) | [Italiano](persistence.md)
 
-## Principio
+## Principio architetturale
 
-Lo stato canonico deve sopravvivere alle sessioni senza essere caricato integralmente nel contesto del modello.
+Gli eventi sono fatti immutabili (`vault/events/YYYY/MM/<ulid>__<tipo>__...json`). SQLite locale (`cache/awa.sqlite`) e gli indici compatti (`vault/index/*.json`) sono proiezioni sostituibili derivate dagli eventi, mai condivise direttamente tra dispositivi.
 
-AWA usa un **Vault di eventi immutabili** come fonte autorevole. SQLite è solo un indice/cache locale eliminabile.
+## Consultazione realmente in sola lettura (`--read-only`)
 
-Per configurazione guidata e verifiche degli adattatori, leggere [first-run-setup.md](first-run-setup.md).
+Usare `--read-only` (ed eventualmente `--vault <percorso>` senza file di configurazione) per ispezionare un Vault senza alterarne lo stato:
 
-## Scelta al primo utilizzo
-
-Chiedere una volta se l'utente desidera continuità tra dispositivi e ambienti.
-
-- **LOCAL**: Vault canonico su questo dispositivo.
-- **SHARED_GOOGLE_DRIVE**: Vault canonico in Google Drive; i client locali usano il filesystem sincronizzato, quelli cloud un connettore Drive verificato.
-- **CUSTOM_SHARED**: adattatore futuro.
-- **DEGRADED**: archivio canonico configurato non raggiungibile nell'ambiente corrente.
-
-L'utente deve poter scegliere la modalità locale senza collegare obbligatoriamente un archivio cloud.
-
-## Modello degli eventi
-
-Ogni transizione di stato crea un nuovo file. Non aggiungere contenuto a un file condiviso e non aggiornare eventi esistenti.
-
-Tipi di evento iniziali:
-
-- `run.started`
-- `run.recommended`
-- `run.execution`
-- `run.rerouted`
-- `run.closed`
-- `project.updated`
-- `artifact.registered`
-- `environment.profile_published`
-- `capability.observed`
-- `skill.observed`
-- `pattern.observed`
-- `event.retracted`
-
-`project.updated` e `artifact.registered` sono nomi riservati: la CLI attuale non li scrive e non li proietta. I lettori conservano i tipi di evento che non conoscono e li ignorano nelle viste, quindi una versione precedente non si blocca sugli eventi scritti da una più recente.
-
-Le intestazioni degli eventi restano compatte:
-
-```json
-{
-  "schema_version": "1.0",
-  "event_id": "<ULID>",
-  "occurred_at": "<UTC timestamp>",
-  "event_type": "run.closed",
-  "architect_version": "0.6.2",
-  "environment": "claude-cowork",
-  "device_id": "MY-PC",
-  "run_id": "R_<ULID>",
-  "project_id": "EXAMPLE_PROJECT",
-  "task_family": "data_to_insight",
-  "summary": "Network analysis accepted",
-  "payload": {}
-}
+```bash
+python scripts/awa_cli.py --read-only --vault /path/to/vault query-context --query "<tema>"
 ```
 
-## Nomi dei file
+Garanzie applicate da `ReadOnlyVaultReader`:
 
-Usare solo `[A-Za-z0-9._-]`. Non usare timestamp ISO grezzi contenenti `:`.
+1. Zero creazioni di file o cartelle, zero inizializzazione di `config.json`, zero scritture su `events/`, `index/` o `meta/`.
+2. Zero connessioni SQLite aperte e zero file `.sqlite` / `-wal` / `-shm` generati (`_read_meta.sqlite_touched: false`).
+3. Proiezione in memoria degli eventi immutabili, applicazione delle ritrattazioni, compatibilità in avanti con `event_type` futuri non riconosciuti e stato esatto in `_read_meta`:
+   - `COMPLETE` (`completeness_scope: "local_vault_events_only"`): zero anomalie di lettura, struttura o duplicati conflittuali (`retractions_verifiable: true`; non certifica comunque la sincronizzazione da altri dispositivi remoti).
+   - `PARTIAL_INDEX_ONLY` / `PARTIAL_CORRUPT_INDEX`: con `--index-only`, assenza di `events/` o indici corrotti (`retractions_verifiable: false`).
+   - `PARTIAL_UNREADABLE_EVENTS` / `PARTIAL_INVALID_EVENTS` / `PARTIAL_CONFLICTING_DUPLICATES` / `PARTIAL_MIXED_ANOMALIES`: gli eventi validi restano consultabili, vengono esposti conteggi compatti in `anomalies` e `suspected_retraction_files_affected`, e `retractions_verifiable: false` imposta `requires_current_verification: true` sulle lezioni senza bloccare lavori indipendenti.
+4. Rilevamento del ritardo tramite `_read_meta.index_lag_events` e `_read_meta.late_events_detected` (eventi con `occurred_at <= manifest.generated_at` arrivati in ritardo rispetto agli indici).
 
-Forma consigliata:
+Tutti i comandi di scrittura o inizializzazione (`init-local`, `init-shared`, `run-start`, `run-recommend`, `run-execution`, `run-reroute`, `run-close`, `record-feedback`, `close-latest`, `observe-*`, `probe`, `compact`, `rebuild-cache`, `retract`) vengono rifiutati con exit code `2` prima di qualsiasi operazione su disco o SQLite quando `--read-only` è attivo (prima o dopo il sottocomando).
 
-```text
-<ULID>__<event_type>__<run_id>__<project_slug>__<environment_slug>.json
+## Precedenza dei percorsi, configurazione alternativa e isolamento vincolante (`--isolated-root`, `AWA_CONFIG_PATH`)
+
+Precedenza deterministica: opzione CLI esplicita (`--config`, `--vault`, `--cache-db`, `--isolated-root`) > variabile di sessione (`AWA_CONFIG_PATH`, `AWA_ISOLATED_ROOT`) > file di configurazione > percorsi operativi ordinari (`~/.ai-work-architect/`).
+
+- **Configurazione alternativa vs isolamento obbligatorio**: impostare solo `AWA_CONFIG_PATH` / `--config` seleziona una **configurazione alternativa** (`config_selection_mode: "ALTERNATIVE_CONFIG"`, `isolation_mode: "ORDINARY"`) che può puntare legittimamente a un Vault condiviso esterno mantenendo `cache_db` nullo o assente in `<config_dir>/.awa-cache/`. Il perimetro di isolamento vincolante si attiva quando è impostato `--isolated-root`, `AWA_ISOLATED_ROOT` o `isolated_root` (`isolation_mode: "ISOLATED"`, `perimeter_enforced: true`).
+- **Perimetro di isolamento vincolante**: con isolamento attivo, configurazione, `vault_root`, `events/`, `index/`, `meta/`, `cache_db` e file SQLite `-wal`/`-shm` restano dentro `isolated_root` (`IsolationViolationError` in caso di uscita). I percorsi relativi si risolvono rispetto a `config_path.parent`; opzioni conflittuali o tentativi di allargamento/fuga falliscono (`exit 2`).
+- **Nessun fallback globale silenzioso**: se una destinazione isolata manca o è invalida, AWA non legge né inizializza mai `~/.ai-work-architect/`; usare `--allow-degraded` nei comandi di lettura per ottenere una diagnostica `UNAVAILABLE` e proseguire il lavoro senza persistenza.
+- **Processi figli**: `AWAConfig.child_env()` propaga `AWA_CONFIG_PATH`, `AWA_ISOLATED_ROOT` e gli override di identità ai sottoprocessi gestiti da AWA; i sottoagenti lanciati da runtime esterni vanno verificati separatamente nella sessione.
+
+### Inizializzazione e verifica di un ambiente sperimentale isolato
+
+Inizializzare e verificare un perimetro sperimentale isolato in due passaggi CLI prima di avviare il lavoro:
+
+```bash
+python scripts/awa_cli.py --isolated-root <box> --config <box>/cfg.json init-local --device-id EXP --environment-id exp-env
+python scripts/awa_cli.py --isolated-root <box> --config <box>/cfg.json --read-only status
 ```
 
-La chiave semantica di deduplicazione è `event_id`, non il nome del file.
+Verificare nel JSON di `status` che `isolation_mode == "ISOLATED"`, `perimeter_enforced == true`, `read_only == true` e che `config_path`, `isolated_root`, `vault_root`, `index_root` e `cache_db` (in lettura/scrittura) ricadano dentro `<box>`, tenendo conto dei limiti su `child_process_propagation` per worker esterni.
 
-## Schema degli eventi e verifica
+## Sicurezza su configurazione condivisa e identità dell'agente
 
-`schemas/event.schema.json` descrive un evento valido (JSON Schema, draft 2020-12). La CLI controlla ogni evento con le stesse regole prima di scriverlo. Chi scrive senza la CLI, per esempio un agente cloud che crea file tramite un connettore Drive, dovrebbe controllare ogni nuovo file prima o subito dopo il caricamento:
+Più agenti sullo stesso dispositivo possono condividere in sicurezza `config.json` e un Vault sincronizzato:
 
-```text
-python scripts/awa_cli.py validate-event <file-evento.json> [altri file]
-```
+- Eseguire sempre prima `python scripts/awa_cli.py --read-only status` (o `status` in lettura/scrittura) controllando `host_hint` e `identity_note`.
+- Se la configurazione appartiene a un altro agente, passare `--environment-id <id-agente>` prima del sottocomando oppure impostare `AWA_ENVIRONMENT_ID` per la sessione senza sovrascrivere il file di configurazione.
 
-Il comando non richiede configurazione né Vault. Controlla anche che il nome del file inizi con `<event_id>__<event_type>__` e che la cartella `YYYY/MM` corrisponda a `occurred_at`, e riporta dimensione e SHA-256 di ogni file. Due ambienti possono confrontare gli hash per confermare di vedere gli stessi byte. Codice di uscita 0: tutti i file sono validi; 1: almeno uno non lo è.
+## Convenzioni di schema e payload (`0.8.0`)
 
-Dove Python non è disponibile, usare lo schema con un qualsiasi validatore JSON Schema, oppure seguirlo a mano: `event_id` è un ULID di 26 caratteri maiuscoli, `occurred_at` è in UTC e termina con `Z`, `run_id` è null oppure `R_` seguito da un ULID, e l'intestazione non contiene campi diversi da quelli dell'esempio sopra.
+`schemas/event.schema.json` mantiene `schema_version: "1.0"`. I nuovi campi di riconciliazione 0.8.0 sono additivi e retrocompatibili con gli eventi `0.7.1`:
 
-## Ritirare un evento
+- **`plan_id` e `planned_steps[]`**: `step_id`, stima unità logiche, risorsa/aggregazione candidata e verifica prevista.
+- **`reconciliation_level`**: `SUMMARY` (`relation_to_plan: "SUMMARY_UNLINKED"` se manca un piano dettagliato) oppure `STEP_RECONCILED`.
+- **`STEP_RECONCILED`**: `reconciles_plan_id` richiama `plan_id`, collegando `executed_units[].exec_id` a `planned_steps[].step_id` tramite `linked_step_ids[]`, con `relation_to_plan` (`1:1`, `1:N_split`, `N:1_merged`, `N:M_restructured`, `ADDED_UNPLANNED`, `REPLACED`, `REWORK`, `SUMMARY_UNLINKED`), `removed_step_ids[]`, `attempt` e provenienza telemetrica distinta (`MEASURED`, `ESTIMATED`, `INFERRED`, `UNAVAILABLE`).
+- **`persistence_policy`**: `FULL`, `EXCEPTION_OR_MILESTONE` o `NONE_OBSERVED`.
+- **Integrazione nel ciclo di vita**: `run.execution` registra l'esecuzione effettiva (`recommended_configuration` resta distinta da `actual_configuration`), `run.rerouted` traccia le revisioni (`previous_plan_id` → `new_plan_id`, `affected_step_ids`, preservando il preventivo iniziale) e le proiezioni operative (`AWAVault._reproject_run` e `ReadOnlyVaultReader`) calcolano automaticamente `reconciliation_status` (`VERIFIED`, `SUMMARY_VERIFIED`, `PARTIAL`, `HISTORICAL_UNVERIFIED`, `INCONSISTENT`) su consegna quantitativa effettiva (senza disattivare i controlli con `deduplication_applied` o `reused_results_count: 0`) e perimetro telemetrico. `ReadOnlyVaultReader` riutilizza la validazione canonica sui tipi noti (tracciando revoche non valide in `invalid_retraction`) preservando revoche arrivate prima del destinatario e tipi futuri sconosciuti.
 
-Gli eventi non si modificano e non si cancellano mai, nemmeno quelli di prova o sbagliati. Per escluderne uno da tutte le viste, scrivere un evento `event.retracted` che lo indica:
+## Salvaguardie semantiche
 
-```text
-python scripts/awa_cli.py retract <event_id> --reason "test di interoperabilità, non evidenza reale"
-python scripts/awa_cli.py retracted
-```
-
-- Il file ritirato resta nel Vault identico; lo escludono solo le proiezioni (stato delle esecuzioni, profili d'ambiente, osservazioni e gli indici che ne derivano). Ritirare `run.started` elimina l'esecuzione; ritirare `run.closed` la riapre.
-- Il ritiro sta nel Vault stesso, quindi lo applica ogni ambiente che legge il Vault; non è un'impostazione privata di un dispositivo.
-- Il motivo è obbligatorio. Un ritiro non può essere a sua volta ritirato; se era un errore, registrare di nuovo i fatti in un nuovo evento.
-- Ritirare solo con il consenso dell'utente e solo eventi che non sono evidenze reali (prove, duplicati, errori evidenti). Non ritirare evidenze perché sfavorevoli.
-- La CLI ritira solo eventi che vede già: per un evento scritto altrove, attendere la sincronizzazione. Le versioni precedenti alla 0.6.2 non conoscono i ritiri e continuano a mostrare l'evento ritirato.
-- Chi scrive senza la CLI crea il ritiro come qualsiasi altro evento: `event_type` `event.retracted`, `run_id` null e un payload con `target_event_id` e `reason` (facoltativo `target_event_type`).
-
-## Più ambienti sullo stesso dispositivo
-
-Un file di configurazione contiene la posizione del Vault, la cache e un'identità predefinita (`device_id`, `environment_id`). Quando più agenti dello stesso dispositivo lo condividono (Codex, Claude Code, Antigravity), ciascuno deve comunque registrare gli eventi con il proprio ambiente. Sostituire l'identità per la singola chiamata invece di creare o riscrivere configurazioni:
-
-```text
-python scripts/awa_cli.py --environment-id antigravity-desktop status
-python scripts/awa_cli.py --environment-id antigravity-desktop probe
-```
-
-Precedenza, per `environment_id` e per `device_id`: l'opzione prima del comando (`--environment-id`, `--device-id`), poi la variabile d'ambiente (`AWA_ENVIRONMENT_ID`, `AWA_DEVICE_ID`), poi il file di configurazione. La sostituzione vale per tutti i comandi che scrivono o filtrano eventi, non modifica mai il file di configurazione e non può essere vuota. `status` riporta l'identità in uso e la provenienza di ciascun valore (`identity_source`: `cli`, `env` o `config`). I comandi init ignorano le sostituzioni e impostano l'identità salvata con le proprie opzioni.
-
-Scegliere identificativi stabili e descrittivi (per esempio `antigravity-desktop`, `claude-code`, `codex-desktop`) e riutilizzarli. L'identità non viene mai ricavata automaticamente: sulla stessa macchina girano più agenti. `status` può aggiungere un suggerimento basato su variabili dell'host riconosciute (`host_hint`, per ora quelle di Antigravity IDE e CLI) e una `identity_note` quando differisce dall'identità in uso; trattarlo come un indizio da confermare, non come una prova. Le variabili dell'host non sono documentate, possono cambiare tra versioni e talvolta sono condivise da host diversi. Senza un host riconosciuto non c'è alcun suggerimento e vale l'identità configurata. Gli eventi già scritti conservano l'identità con cui sono stati scritti; un evento attribuito male può essere ritirato e registrato di nuovo.
-
-## Sicurezza delle scritture locali
-
-Scrivere un file `.tmp-*`, eseguire flush/fsync, quindi rinominarlo nel nome finale univoco. I lettori ignorano `.tmp-*`.
-
-## Gli indici sono proiezioni
-
-I file sotto `index/` sono ricostruibili e mai canonici. Viste utili:
-
-- `pending.json`
-- `recent-runs.json`
-- `environments.json`
-- `capability-view.json`
-- `patterns.json` (osservazioni di pattern e di skill)
-- `manifest.json`
-
-I lettori cloud devono preferire indici o ricerca, poi letture mirate degli eventi.
-
-## Cache SQLite
-
-La cache è locale, usa WAL ed è ricostruibile dagli eventi del Vault. Non deve trovarsi nella cartella canonica condivisa o sincronizzata.
-
-Lo stato proiettato non dipende dall'ordine di arrivo dei file di eventi: lo stato di un'esecuzione deriva da tutti i suoi eventi visti finora, prevale il profilo d'ambiente verificato più di recente e un ritiro ha lo stesso effetto sia che arrivi prima sia che arrivi dopo l'evento che ritira. Una cache costruita con una versione precedente della proiezione viene ricostruita automaticamente.
-
-## Riservatezza
-
-Preferire metadati e riferimenti. Non duplicare nel Vault corpora grezzi, email personali, dataset sensibili o intere cronologie di chat solo per comodità.
+- Rifiutare `verification_results.execution_status: "COMPLETED"` quando `completeness_ratio` è `"0/N"` oppure `process_executed` / `output_produced` è `false`; non dedurre mai consegna da `output_produced: true` né esito tecnico `PASSED` senza controllo identificabile ed evidenze a supporto (`REPORTED_UNVERIFIABLE` altrimenti). Mantenere la provenienza dichiarata distinta dall'accettazione umana attestata esternamente (`CONFIRMED_HUMAN_ACCEPTED` vs `UNVERIFIED_ATTESTATION_CLAIM` / `MODEL_REPORTED_UNVERIFIED` / `SOURCE_REFERENCED_UNVERIFIED` / `NO_HUMAN_FEEDBACK`).
+- Rifiutare contatori token/durate negativi e `cached_input_tokens > input_tokens` sotto `codex_cached_included_in_input`.
+- Non convertire mai token in valuta senza una tariffa applicabile e verificata.
+- Ritrattare eventi di prova o errati solo con il consenso dell'utente via `python scripts/awa_cli.py retract --event-id <ulid> --reason "<motivo>"`.

@@ -1,92 +1,41 @@
-# Modello delle capacità dell'ambiente
+# Capacità dell'ambiente e semantica della verifica
 
 [English](../../../references/environment-capabilities.md) | [Italiano](environment-capabilities.md)
 
-## Distinzione fondamentale
+## Regola di verifica nella sessione
 
-**La conoscenza è globale; la disponibilità è locale.**
+Un eseguibile, connettore, flag CLI o strumento di subdelega è **AVAILABLE** solo dopo aver superato una verifica reale nella sessione corrente — mai soltanto perché presente in configurazione, nel PATH o in un vecchio profilo sul Vault.
 
-AWA non deve equiparare «una risorsa esiste da qualche parte» a «la risorsa è utilizzabile qui».
+Mantenere esplicita la distinzione tra:
 
-Tre livelli:
+- `documented` / `configured` / `exposed` vs `authorized` / `verified_in_session` / `actually_used`.
+- Provenienza di modello ed effort: `suggested`, `requested`, `runtime_recorded`, `backend_verified`, `inherited`.
+- **Stati delle capacità nei profili del Vault**:
+  - `AVAILABLE`: testata e funzionante nella sessione corrente.
+  - `AVAILABLE_WITH_APPROVAL`: usabile solo previa autorizzazione esplicita dell'utente o della sandbox (`UNVERIFIED` prima della concessione).
+  - `BLOCKED`: bloccata da rete, sandbox, permessi o policy dell'account.
+  - `UNAVAILABLE`: assente dal runtime o dispositivo.
+  - `UNVERIFIED` / `UNKNOWN`: non ancora verificata in questa sessione.
 
-1. **Base di conoscenza delle risorse**: osservazioni globali su modelli, strumenti, skill e schemi di esecuzione.
-2. **Profilo delle capacità dell'ambiente**: capacità effettive per una coppia `device_id × environment_id`.
-3. **Variazioni della sessione**: autorizzazioni, unità montate e connettori temporanei che possono cambiare a ogni sessione.
+Annotare evidenze sintetiche nel campo `evidence` (es. `"shell command executed successfully"`, `"connector returned 200"`, `"model selector not exposed"`).
 
-## Profilo dell'ambiente
+## Verifica reale delle capacità nella CLI (`detect_local_capabilities`)
 
-Campi tipici; le chiavi tecniche restano in inglese:
+`scripts/awa_vault.py` controlla il comportamento effettivo di esecuzione invece di fidarsi di PATH o `shutil.which`:
 
-```json
-{
-  "environment_key": "MY-PC__antigravity-local",
-  "device_id": "MY-PC",
-  "environment_id": "antigravity-local",
-  "last_verified": "...",
-  "capabilities": {
-    "python": {"status": "AVAILABLE", "version": "..."},
-    "filesystem": {"status": "AVAILABLE"},
-    "google_drive_vault": {"status": "AVAILABLE"},
-    "subagents": {"status": "AVAILABLE"},
-    "skill:foo": {"status": "AVAILABLE"}
-  }
-}
-```
+- **Python**: verificato tramite `sys.version`.
+- **Shell**: esegue una breve prova reale di sottoprocesso (`/bin/sh -c true` su POSIX o `cmd.exe /c ver` su Windows) invece di limitarsi alla presenza dell'eseguibile; segnala `BLOCKED` o `UNAVAILABLE` se l'esecuzione fallisce o va in timeout.
+- **Git / SQLite**: verifica l'esecuzione effettiva e non la sola presenza del binario.
+- **Autorizzazioni utente**: eccezioni di sandbox o scritture fuori workspace restano `AVAILABLE_WITH_APPROVAL` finché non autorizzate.
 
-Stati concreti quando possibile: `AVAILABLE` (disponibile), `UNAVAILABLE` (non disponibile), `NOT_YET_GRANTED` (non ancora autorizzato), `UNKNOWN` (sconosciuto), `STALE` (da aggiornare).
+## Controllo del runtime vs influenza di AWA
 
-## Installata, offerta, accessibile, autorizzata
+AWA non simula mai controlli che l'ambiente ospite non espone e degrada in modo pulito anche senza CLI, shell, Python, SQLite, filesystem locale, sottoagenti o scritture sul Vault:
 
-Quattro fatti diversi, spesso confusi:
+- Nei runtime privi di selezione per modello/effort sui sottoagenti (o dove i sottoagenti ereditano il modello padre), classificare la scelta come `INHERITED` o `UNAVAILABLE` senza dichiarare un routing differenziato mai verificato.
+- Dove l'ambiente offre un Orchestrator nativo (separazione pianificatore/esecutore o worker nativi), sfruttare i meccanismi nativi invece di duplicare la gestione dei cicli dentro AWA.
+- Senza shell, CLI, Vault locale o telemetria (es. solo istruzioni testuali, connettori read-only o OpenAI Dots senza configurazione locale), applicare scomposizione, aggregazione e verifica senza simulare controlli ineseguiti, scritture o metriche; isolare i processi figli gestiti da AWA con `AWAConfig.child_env()` e verificare separatamente eventuali sottoagenti del runtime.
 
-1. **installata sul dispositivo**: esiste un eseguibile o una cartella;
-2. **offerta dall'ambiente AI**: compare nel suo inventario di strumenti;
-3. **accessibile in questa sessione**: usata o eseguita davvero qui, ora;
-4. **disponibile solo dopo autorizzazione**: bloccata per impostazione predefinita, utilizzabile quando l'utente la concede (un'eccezione alla sandbox, l'accesso a una cartella, un connettore).
+## Ambienti alternativi noti (vista compatta)
 
-Solo la terza è `AVAILABLE`. Registrare le altre con gli stati esistenti e un campo facoltativo `evidence`, senza nuove strutture:
-
-| Situazione | `status` | `evidence` |
-|---|---|---|
-| eseguita o usata in questa sessione | `AVAILABLE` | `tested` |
-| presente nell'inventario dell'ambiente, non provata | `UNKNOWN` | `inventory` |
-| installata, ma bloccata o non funzionante in questa sessione | `UNAVAILABLE` | `installed_not_runnable` |
-| bloccata per impostazione predefinita, consentita dopo l'approvazione dell'utente | `NOT_YET_GRANTED` | `requires_approval` |
-| non trovata | `UNAVAILABLE` | `not_found` |
-
-Un'autorizzazione ottenuta in una sessione è una sostituzione di sessione: annotarla (per esempio `"scope": "session"`) e non registrarla nel profilo come `AVAILABLE` permanente. Una sandbox può bloccare uno strumento o una cartella presenti sul dispositivo; non dedurre mai la disponibilità da un percorso o da un eseguibile soltanto. `probe` segue questa regola per gli strumenti che controlla: uno strumento è `AVAILABLE` solo se è stato eseguito.
-
-## Verifica delle capacità
-
-Non chiedere all'utente ciò che si può accertare deterministicamente.
-
-Esempi:
-
-- `python --version`;
-- `git --version`;
-- verifica di un percorso filesystem;
-- verifica dell'unità/cartella Drive;
-- inventario delle skill installate;
-- controllo dello stato di un connettore.
-
-Memorizzare temporaneamente i fatti stabili. Ripetere le verifiche solo per dati obsoleti o rilevanti alla decisione.
-
-## Scelta tra ambienti
-
-Regola concettuale:
-
-```text
-Requisiti del task
-∩ conoscenza globale delle risorse
-∩ disponibilità dell'ambiente corrente
-= piano locale fattibile
-```
-
-Se il piano ideale non è fattibile localmente:
-
-1. Verificare ambienti alternativi noti.
-2. Se esiste un ambiente migliore verificato, consigliare `HANDOFF_TO_ENVIRONMENT`; riutilizzare piano/checkpoint/log accessibili e produrre un Handoff Pack solo se la destinazione necessita di contesto o accessi mancanti.
-3. Altrimenti adattare localmente il piano.
-
-Non scegliere un altro ambiente solo perché un vecchio profilo indicava una capacità disponibile tempo fa. Rispettare `last_verified` e il livello di fiducia.
+`query-context` restituisce un riepilogo compatto degli altri ambienti registrati (`environment_key`, `known_available_tools`, `known_blocked_or_unavailable`, `supports_subagents`, `supports_shell`) senza caricare profili completi salvo richiesta esplicita tramite `--full-profiles`. Mantenere la discovery proporzionata al compito.
