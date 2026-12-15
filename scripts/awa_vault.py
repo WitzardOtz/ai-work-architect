@@ -4364,7 +4364,13 @@ class AWAVault:
     def _ingest_file(self, path: Path) -> Optional[Dict[str, Any]]:
         if path.name.startswith(".tmp-") or path.suffix.lower() != ".json":
             return None
-        rel = str(path.relative_to(self.root)).replace("\\", "/")
+        try:
+            rel_path = path.relative_to(self.root)
+        except ValueError:
+            # self.root is resolved; on Windows a caller may pass the same file through an
+            # 8.3 short path (e.g. RUNNER~1) or another unresolved spelling.
+            rel_path = path.resolve().relative_to(self.root)
+        rel = str(rel_path).replace("\\", "/")
         if self.conn.execute("SELECT 1 FROM seen_files WHERE relpath=?", (rel,)).fetchone():
             return None
         try:
