@@ -1,4 +1,4 @@
-# AI Work Architect v0.7.1
+# AI Work Architect v0.8.0-rc4
 
 [English](README.md) | [Italiano](README_IT.md)
 
@@ -23,7 +23,16 @@ The company wizard is conversational guidance followed by the host agent, not a 
 
 At first use, AWA checks for existing configuration and guides you through local or shared persistence when needed. Google Drive is optional. The agent verifies the available storage adapter, reports any access limitations, and resumes your task. Existing healthy profiles are reused without repeating setup. See [guided setup](references/first-run-setup.md).
 
-## Latest release — v0.7.1, 10 December 2026
+## Latest release — v0.8.0-rc4 (pre-release, Release Candidate), 15 December 2026
+
+This is a release candidate published for a small group of users while the behavioural validation campaign is in progress. Version 0.7.1 remains the last stable release.
+
+- **Pre-Delegation Routing Gate & aggregation**: separates logical decomposition from execution grouping, evaluating reduction, deduplication, deterministic scripts, homogeneous batching (`N:1_merged`), routine/exception separation, and delegation fixed overhead before spawning calls or subagents. Choosing not to delegate is explicitly supported.
+- **Budget ↔ Actual reconciliation**: additive `SUMMARY` (`SUMMARY_UNLINKED`) and `STEP_RECONCILED` payload conventions (`plan_id`, `step_id`, `exec_id`, `linked_step_ids`, `relation_to_plan`, `removed_step_ids`, separated telemetry provenance) plus semantic validation and `0/N` false-completion protection.
+- **Truly read-only CLI (`--read-only`, `--vault`)**: zero-write, zero-SQLite `ReadOnlyVaultReader` reporting `_read_meta.completeness` (`COMPLETE` vs `PARTIAL_INDEX_ONLY`) and `late_events_detected` for delayed cloud-synced events.
+- **Cross-cutting retrieval & qualitative evidence gate**: `query-context` (`--query`, `--full-profiles`, `environment_lessons` grouped by `(pattern_id, environment_key)` preserving conflicts, `evaluative_run_counts` separating `INCONSISTENT` runs and positive maturity from precautionary negative signals) plus `ReadOnlyVaultReader` anomaly reporting (`retractions_verifiable`), recurring strategy Fast-Path checks, and real subprocess shell probing.
+
+### v0.7.1, 10 December 2026
 
 - Antigravity Desktop, IDE and CLI: native plugin installation verified on Windows 11 (one installation serves all three), with a safe migration from the older skill installation. See the [Antigravity profile](environments/antigravity.md).
 - Knowledge reuse: lessons recorded in one environment (restrictions, failures, solutions, conditions) are returned to the others by `query-context` and `index/patterns.json`, with who recorded them and which environment they apply to. See [logging and learning](references/logging-learning.md).
@@ -266,6 +275,8 @@ The event model is intentionally sync-friendly:
 
 ```bash
 python tests/smoke_test.py
+python tests/l4a_test.py
+python tests/reconciliation_test.py
 python tests/regression_test.py
 python tests/package_check.py
 ```
@@ -273,9 +284,11 @@ python tests/package_check.py
 Expected:
 
 ```text
-AWA v0.7.1 smoke test: PASS
-AWA v0.7.1 regression test: PASS
-AWA v0.7.1 package check: PASS
+AWA v0.8.0-rc4 smoke test: PASS
+AWA L4a knowledge reuse: PASS (automated checks)
+AWA v0.8.0-rc4 reconciliation test: PASS
+AWA v0.8.0-rc4 regression test: PASS
+AWA v0.8.0-rc4 package check: PASS
 ```
 
 The first two exercise the runtime in temporary folders. The third checks the package structure: frontmatter, local links, language pairs and version consistency.

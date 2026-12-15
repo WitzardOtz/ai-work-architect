@@ -26,3 +26,9 @@ dots are OpenAI's always-on agents. They are reached through ChatGPT (and, accor
 - A dot can act on its own initiative. Its own approval rules do not replace AWA's: write to the Vault only within a permission the user gave for that write, create folders only when authorized, and do not start recurring work or record observations the user has not confirmed.
 - Use a separate test Vault for interoperability tests. If a test event lands in the real Vault, retract it with `event.retracted` after the user agrees (see [persistence.md](../references/persistence.md)).
 - Report capabilities separately: reading metadata, downloading, creating folders, uploading, reading back and synchronization are distinct, and one does not imply another.
+
+## 0.8.0 Fast-Path and Read-Only Notes
+
+- **Progressive Enhancement (Level 1 + Connector)**: Operate seamlessly even without shell, local Python, SQLite, or subagent model selectors. Prefer targeted index lookups (`index/manifest.json`, `index/patterns.json`) before reading raw canonical files.
+- **Recurring Fast-Path**: On scheduled Dots using validated strategies (`strategy.<slug>`), verify freshness and retractions lightly (`1–2` targeted reads when indexes match) instead of scanning the entire Vault; re-evaluate immediately on goal, volume, source, quality, revocation, or error shifts.
+- **Persistence honesty**: Use `EXCEPTION_OR_MILESTONE` only when connector writes are permitted; if writes are unauthorized or read-only, declare `DEGRADED` (`NONE_OBSERVED`) and list candidate lessons cleanly in output.

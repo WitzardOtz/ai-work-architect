@@ -61,6 +61,8 @@ def check_frontmatter():
     # ChatGPT rejects skill descriptions longer than 500 characters (observed 2026-12-10).
     if not 1 <= len(value) <= 500:
         err(f"SKILL.md: description length {len(value)} outside 1..500 (ChatGPT limit)")
+    if len(text.splitlines()) > 360:
+        err(f"SKILL.md: line count {len(text.splitlines())} exceeds 360-line context budget")
     if "<" in value or ">" in value:
         err("SKILL.md: description must not contain angle brackets")
     if not (ROOT / manifest["entrypoint"]).is_file():

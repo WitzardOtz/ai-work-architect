@@ -26,3 +26,9 @@ I dots sono gli agenti sempre attivi di OpenAI. Si usano da ChatGPT (e, secondo 
 - Un dot può agire di propria iniziativa. Le sue regole di approvazione non sostituiscono quelle di AWA: scrivere nel Vault solo entro un permesso dato dall'utente per quella scrittura, creare cartelle solo se autorizzato e non avviare attività ricorrenti né registrare osservazioni non confermate dall'utente.
 - Usare un Vault di prova separato per i test di interoperabilità. Se un evento di prova finisce nel Vault reale, ritirarlo con `event.retracted` dopo il consenso dell'utente (vedere [persistence.md](../references/persistence.md)).
 - Riferire le capacità separatamente: lettura dei metadati, download, creazione di cartelle, caricamento, rilettura e sincronizzazione sono distinte e nessuna implica le altre.
+
+## Note 0.8.0 su Fast-Path e sola lettura
+
+- **Progressive Enhancement (Livello 1 + Connettore)**: Funzionare in modo completo anche senza shell, Python locale, SQLite o selettori di modello per sottoagenti. Leggere prima gli indici mirati (`index/manifest.json`, `index/patterns.json`) prima dei file canonici grezzi.
+- **Fast-Path ricorrente**: Sui Dot ricorrenti con strategia validata (`strategy.<slug>`), controllare freschezza e ritiri con letture mirate (`1–2` letture se gli indici sono allineati) anziché scansionare tutto il Vault; rivalutare subito se cambiano obiettivi, volumi, fonti, qualità, revoche o errori.
+- **Onestà sulla persistenza**: Usare `EXCEPTION_OR_MILESTONE` solo con permessi di scrittura attivi; in assenza di scritture autorizzate dichiarare `DEGRADED` (`NONE_OBSERVED`) elencando in uscita le lezioni candidate.

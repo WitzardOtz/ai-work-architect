@@ -1,42 +1,30 @@
-# Adattatori cloud
+# Adattatori per archiviazione cloud e connettori (Sola lettura e Fast-Path ricorrente)
 
 [English](../../../references/cloud-adapters.md) | [Italiano](cloud-adapters.md)
 
-Un client cloud può non avere shell o filesystem locali. La persistenza condivisa dipende quindi da un **connettore cloud verificato** verso lo stesso Vault Google Drive.
+## Protocollo Cloud Vault
 
-## Lettura
+Gli ambienti cloud privi di SQLite locale adottano il principio di Progressive Enhancement:
 
-1. Cercare o consultare prima `AWA/index/`.
-2. Selezionare solo i record pertinenti di esecuzioni, progetti, ambienti e capacità.
-3. Leggere pochi file di eventi immutabili mirati se servono dettagli.
-4. Non enumerare o leggere nel contesto l'intero Vault.
+1. Individuare la radice del Vault (`meta/`, `events/`, `index/`).
+2. Leggere gli indici compatti (`index/manifest.json`, `index/patterns.json`, `index/environments.json`, `index/recent-runs.json`) evitando scansioni indiscriminate di tutti gli eventi.
+3. Controllare la freschezza di `manifest.json` (`generated_at`); se esistono file recenti in `events/YYYY/MM/` oltre la data dell'indice o se l'indice manca, leggere selettivamente solo i file canonici pertinenti senza presumere completezza.
+4. Applicare sempre i ritiri: prima di usare un run, una lezione o una strategia dall'indice, escludere qualsiasi voce colpita da un `event.retracted` recente sul relativo `source_event_id`. Se eventi/indici illeggibili o anomali rendono i ritiri non verificabili (`retractions_verifiable: false` o stato `PARTIAL_*`), mantenere gli eventi validi, segnalare il limite e verificare la strategia prima del riuso Fast-Path senza bloccare attività indipendenti.
+5. Se mancano i permessi di scrittura o il connettore è di sola lettura, dichiarare `DEGRADED` (`persistence_policy: "NONE_OBSERVED"`) ed elencare le lezioni candidate nel report senza fingere scritture riuscite.
 
-### Leggere le lezioni
+## Fast-Path per strategie ricorrenti (obiettivo di efficienza, mai salto cieco)
 
-Le lezioni (osservazioni di pattern e di skill) sono in `index/patterns.json`, una voce per osservazione con `source_event_id`, `outcome`, `applies_when`, `notes`, `lesson`, `environment_key` (l'ambiente a cui la lezione si riferisce) e `recorded_by` (chi l'ha registrata).
+I flussi ricorrenti (`strategy.<slug>`, es. rassegne quotidiane o pipeline pianificate) usano una strategia validata per ridurre i round-trip sul Vault nelle esecuzioni ordinarie:
 
-1. Leggere `index/patterns.json` e `index/manifest.json`.
-2. Applicare i ritiri: elencare gli eventi `event.retracted` (il nome del file contiene `__event.retracted__`) ed escludere ogni voce il cui `source_event_id` è un `target_event_id` ritirato. L'indice può essere precedente a un ritiro.
-3. L'indice può anche essere precedente a lezioni nuove: se la risposta richiede le più recenti, leggere anche gli eventi `pattern.observed` e `skill.observed` avvenuti dopo `generated_at` nel manifest (i nomi dei file iniziano con l'ULID dell'evento, che è ordinato nel tempo).
-4. Se `patterns.json` manca, leggere direttamente gli eventi `pattern.observed` e `skill.observed`, poi applicare il passo 2.
-5. Filtrare per famiglia di task (salvata in minuscolo, con spazi e trattini come `_`) e per `environment_key`; riportare sempre la provenienza quando si cita una lezione.
+- **Controllo mirato (1–2 letture leggere con indici aggiornati):** recuperare l'ultima voce valida per lo slug (e verificare eventuali ritiri o errori recenti) evitando discovery completa, chiamate al registro pubblico e preventivi estesi ad ogni esecuzione.
+- **Persistenza nel Fast-Path:** usare `persistence_policy: "EXCEPTION_OR_MILESTONE"` dove supportato e autorizzato, registrando eccezioni, errori o traguardi periodici invece di saturare Drive con eventi ridondanti quando nulla è cambiato. Nota: senza permessi di scrittura (`NONE_OBSERVED`), il deterioramento progressivo non viene persistito automaticamente e va segnalato in output.
+- **Condizioni obbligatorie di rivalutazione:** uscire subito dal Fast-Path e ripianificare quando cambia una condizione materiale:
+  1. Cambiano obiettivi, output attesi o requisiti di qualità.
+  2. Il volume degli input varia sensibilmente o fonti critiche risultano assenti.
+  3. Cambiano modello esposto, capacità dell'ambiente o permessi dei connettori.
+  4. La strategia è stata revocata/ritrattata, compaiono errori ripetuti o anomalie recenti negli indici.
+  5. Le evidenze sono obsolete o prive di verifica sufficiente.
 
-## Scrittura
+## Creazione di eventi canonici senza la CLI
 
-Quando il connettore permette di creare file:
-
-1. Costruire l'evento seguendo `schemas/event.schema.json` e, dove Python è disponibile, controllarlo con `python scripts/awa_cli.py validate-event <file>` prima del caricamento.
-2. Creare un nuovo file JSON immutabile sotto `events/YYYY/MM/` per ogni evento, con nome `<event_id>__<event_type>__<run_id o no-run>__<progetto o no-project>__<ambiente>.json`.
-3. Usare un `event_id`/ULID univoco appena generato.
-4. Non modificare o aggiungere contenuto a un file di evento esistente; per annullare una prova o un errore, scrivere un evento `event.retracted` (vedere [persistence.md](persistence.md)).
-5. Dopo il caricamento, rileggere il file e confrontarne dimensione e SHA-256 con quanto scritto; se l'esito del caricamento non è chiaro, cercare l'`event_id` prima di scrivere di nuovo, così un nuovo tentativo non crea un secondo evento.
-6. Creare una cartella mensile mancante solo se l'utente l'ha autorizzato.
-7. Non aggiornare gli indici condivisi dal cloud se l'ambiente non può farlo in sicurezza; gli indici possono essere in ritardo e restano ricostruibili.
-
-Se il connettore non può creare il file di evento, la persistenza è `DEGRADED`. Non dichiarare che l'esecuzione è stata registrata tra sessioni.
-
-## Differenze tra connettori
-
-Le capacità dei connettori variano per prodotto e possono cambiare. Verificare durante l'uso il supporto effettivo a creazione, ricerca e lettura, senza presumerlo da regole fisse.
-
-Nel riferire cosa funziona, tenere distinti: lettura dei metadati di un file, download del contenuto, creazione di una cartella, caricamento di un file, sua rilettura e arrivo del file sugli altri dispositivi tramite sincronizzazione. Una ricerca senza risultati non prova che il Vault sia vuoto: alcuni connettori non indicizzano i file JSON, quindi elencare direttamente la cartella prima di concludere.
+Seguire `schemas/event.schema.json`: `schema_version: "1.0"`, nome file ULID `<ulid>__<event_type>__<run_slug>__<project_slug>__<env_slug>.json`, scrivere una sola volta e non modificare mai gli eventi storici.

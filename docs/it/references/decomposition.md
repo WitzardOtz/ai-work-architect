@@ -1,39 +1,60 @@
-# Scomposizione del lavoro
+# Regole di scomposizione e aggregazione del lavoro
 
 [English](../../../references/decomposition.md) | [Italiano](decomposition.md)
 
-## Confine di un task
+## Scomposizione logica vs raggruppamento esecutivo
 
-Un task è la più piccola unità logica che possiede stabilmente:
+Scomporre per comprendere; aggregare per eseguire efficientemente.
 
-- obiettivo;
-- insieme di input;
-- trasformazione dominante;
-- output valutabile;
-- criterio di successo.
+1. Individuare prima il deliverable finale e i criteri essenziali di accettazione.
+2. Articolare l'obiettivo in passaggi logici (`step_id` dentro `plan_id`) quando dipendenze, verifiche o trasformazioni realmente diverse richiedono chiarezza.
+3. **Non** moltiplicare chiamate al modello o deleghe a sottoagenti soltanto perché gli elementi logici sono enumerabili.
 
-Un cambio di strumento all'interno dello stesso obiettivo non crea automaticamente un nuovo task.
+## Regola sulla granularità dei task
 
-## Procedura di scomposizione
+Un task è l'unità minima che conserva stabilmente:
 
-1. Definire l'output finale.
-2. Risalire agli output intermedi indispensabili.
-3. Formare i task candidati.
-4. Confrontare i rispettivi contratti di esecuzione.
-5. Dividere o unire in base al beneficio nella scelta delle risorse rispetto al costo del passaggio di consegne.
-6. Costruire le dipendenze.
-7. Aggiungere verifiche e approvazioni umane necessarie.
-8. Individuare schemi ripetuti e opportunità per una skill.
+- un obiettivo chiaro;
+- input identificabili;
+- una trasformazione dominante;
+- un output valutabile;
+- criteri espliciti di verifica.
 
-## Criteri per i confini
+**Non** creare task separati soltanto perché:
 
-Valutare più facilmente una separazione quando cambia:
+- cambiano gli strumenti all'interno dello stesso deliverable;
+- i dati sono composti da molti elementi omogenei;
+- due trasformazioni consecutive possono girare in un unico script deterministico.
 
-- un output riutilizzabile in modo indipendente;
-- una verifica di qualità;
-- il corpus di contesto;
-- un requisito di indipendenza;
-- il responsabile, lo spazio di lavoro o l'ambiente;
-- il rischio di propagazione degli errori.
+## Criteri di aggregazione prima dell'esecuzione
 
-Non frammentare operazioni semplici come ricerca → apertura → lettura → estrazione quando costituiscono un unico task coerente di recupero delle informazioni.
+Prima di avviare chiamate al modello o worker su più elementi:
+
+- **Eliminare**: rimuovere passaggi o record che non modificano il risultato atteso.
+- **Deduplicare**: unificare elementi identici o equivalenti prima dell'inferenza LLM; propagare poi con controllo i risultati verificati.
+- **Sostituzione deterministica**: usare Python, SQL, regex o CLI quando regole esatte risolvono il passaggio.
+- **Fusione (`N:1_merged`)**: unire microtask omogenei con regole e contesto condivisi in un lotto o singola esecuzione quando l'overhead di coordinamento supera l'ambiguità dei singoli elementi.
+- **Separazione delle eccezioni**: affidare i casi ordinari a codice deterministico o lotti economici, isolare le ambiguità per un modello capace o il coordinatore, e controllare a campione i lotti contro errori sistematici.
+- **Suddivisione (`1:N_split`)**: separare l'esecuzione solo quando scala del contesto, parallelismo, indipendenza di giudizio o isolamento del rischio lo giustificano davvero.
+
+## Dipendenze e cancelli di controllo
+
+Indicare esplicitamente i collegamenti:
+
+- `requires`
+- `feeds`
+- `validates`
+- `revises`
+
+Collocare verifiche deterministiche o revisioni prima che errori iniziali o errori sistematici di lotto si propaghino a valle.
+
+## Test di estrazione della skill
+
+Decidere (`NO` / `MAYBE` / `YES`) considerando:
+
+- ripetizione tra esecuzioni;
+- requisiti stringenti di coerenza;
+- riuso durevole tra sessioni o ambienti;
+- conseguenze dell'errore;
+
+e non soltanto la difficoltà tecnica.

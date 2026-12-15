@@ -240,6 +240,30 @@ def run_l4a(verbose: bool = True) -> Matrix:
         m.check("cloud reader and query-context agree", {l["source_event_id"] for l in from_index} == api)
         m.check("configuration file unchanged", json.loads(cfg.read_text(encoding="utf-8"))["environment_id"] == WRITER)
 
+        # 6. Recurring validated strategy (e.g. Dot daily digest) and its retraction.
+        strat_notes = (
+            "applies_when: daily sources unchanged; scope: environment; "
+            "observed: pipeline Python dedup + digest succeeded; solution: check manifest + current month then run; "
+            "avoid: full discovery on ordinary runs; evidence: run R_STRAT_1"
+        )
+        strat = cli(["observe-pattern", "--pattern-id", "strategy.daily_news", "--version", "1",
+                     "--task-family", "daily_press_digest", "--outcome", "VALIDATED",
+                     "--notes", strat_notes,
+                     "--metrics", json.dumps({"reusable_strategy": True, "validated_runs_count": 3})], WRITER)
+        ro_ctx = cli(["--read-only", "query-context", "--task-family", "daily_press_digest", "--query", "strategy.daily_news"], READER)
+        m.check("read-only query-context retrieves recurring strategy",
+                any(x["pattern_id"] == "strategy.daily_news" and x["metrics"].get("reusable_strategy") for x in ro_ctx["environment_lessons"]))
+        cli(["compact"], READER)
+        _, cloud_strat = cloud_read_lessons(vault, "daily_press_digest")
+        m.check("cloud reader retrieves recurring strategy from index",
+                any(x.get("pattern_id") == "strategy.daily_news" for x in cloud_strat))
+        cli(["retract", strat["event_id"], "--reason", "strategy revoked in L4a check"], READER)
+        ro_after = cli(["--read-only", "query-context", "--task-family", "daily_press_digest", "--query", "strategy.daily_news"], READER)
+        _, cloud_after = cloud_read_lessons(vault, "daily_press_digest")
+        m.check("revoked recurring strategy removed from read-only and cloud reader",
+                all(x.get("pattern_id") != "strategy.daily_news" for x in ro_after["environment_lessons"])
+                and all(x.get("pattern_id") != "strategy.daily_news" for x in cloud_after))
+
     m.note("NOT TESTED", "connector-only reader on a real client (e.g. Dot via Google Drive)",
            "simulated by cloud_read_lessons; L4b needs explicit authorization")
     m.note("NOT TESTED", "CLI on a real host other than this test runner", "run tests/l4a_test.py there")

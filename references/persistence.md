@@ -1,142 +1,71 @@
-# Persistence architecture
+# Persistence, Read-Only Consultation, and Sync-Safe Event Model
 
 [English](persistence.md) | [Italiano](../docs/it/references/persistence.md)
 
-## Principle
+## Design Principle
 
-Canonical state must survive sessions without being loaded wholesale into the LLM context.
+Events are immutable facts (`vault/events/YYYY/MM/<ulid>__<type>__...json`). Local SQLite (`cache/awa.sqlite`) and compact indexes (`vault/index/*.json`) are disposable projections derived from events—never shared directly across devices.
 
-AWA uses an **immutable event Vault** as source of truth. SQLite is only a disposable local index/cache.
+## Truly Read-Only Consultation (`--read-only`)
 
-For guided configuration and adapter checks, read [first-run-setup.md](first-run-setup.md).
+Use `--read-only` (and optional `--vault <path>` without a config file) whenever inspecting a Vault or checking context without mutating state:
 
-## First-run choice
-
-Ask once whether the user wants cross-device / cross-environment continuity.
-
-- **LOCAL**: canonical Vault on this device.
-- **SHARED_GOOGLE_DRIVE**: canonical Vault in Google Drive; local clients use the synced filesystem and cloud clients use a verified Drive connector.
-- **CUSTOM_SHARED**: future adapter.
-- **DEGRADED**: configured canonical storage is not reachable from the current environment.
-
-The user must be able to choose Local mode without being forced to connect a cloud drive.
-
-## Event model
-
-Every state transition is a new file. Never append to a shared file and never update an existing event.
-
-Initial event types:
-
-- `run.started`
-- `run.recommended`
-- `run.execution`
-- `run.rerouted`
-- `run.closed`
-- `project.updated`
-- `artifact.registered`
-- `environment.profile_published`
-- `capability.observed`
-- `skill.observed`
-- `pattern.observed`
-- `event.retracted`
-
-`project.updated` and `artifact.registered` are reserved names: the current CLI neither writes nor projects them. Readers keep event types they do not know and ignore them in their views, so an older version does not fail on events written by a newer one.
-
-Event headers should remain compact:
-
-```json
-{
-  "schema_version": "1.0",
-  "event_id": "<ULID>",
-  "occurred_at": "<UTC timestamp>",
-  "event_type": "run.closed",
-  "architect_version": "0.6.2",
-  "environment": "claude-cowork",
-  "device_id": "MY-PC",
-  "run_id": "R_<ULID>",
-  "project_id": "EXAMPLE_PROJECT",
-  "task_family": "data_to_insight",
-  "summary": "Network analysis accepted",
-  "payload": {}
-}
+```bash
+python scripts/awa_cli.py --read-only --vault /path/to/vault query-context --query "<topic>"
 ```
 
-## File naming
+Guarantees enforced by `ReadOnlyVaultReader`:
 
-Use only `[A-Za-z0-9._-]` in filenames. Never use raw ISO timestamps containing `:`.
+1. Zero file or directory creation, zero `config.json` initialization, zero writes to `events/`, `index/`, or `meta/`.
+2. Zero SQLite connections opened and zero `.sqlite` / `-wal` / `-shm` artifacts created (`_read_meta.sqlite_touched: false`).
+3. Projects immutable events directly in memory, applies retractions, preserves forward compatibility for unrecognized future `event_type` envelopes, and reports exact completeness in `_read_meta`:
+   - `COMPLETE` (`completeness_scope: "local_vault_events_only"`): zero local read/parse/structural/duplicate anomalies (`retractions_verifiable: true`; note this still does not guarantee un-synced remote devices have pushed everything).
+   - `PARTIAL_INDEX_ONLY` / `PARTIAL_CORRUPT_INDEX`: when `--index-only` is passed, `events/` is absent, or indexes fail parsing (`retractions_verifiable: false`).
+   - `PARTIAL_UNREADABLE_EVENTS` / `PARTIAL_INVALID_EVENTS` / `PARTIAL_CONFLICTING_DUPLICATES` / `PARTIAL_MIXED_ANOMALIES`: valid events stay queryable, compact `anomalies` counts and `suspected_retraction_files_affected` are reported, and `retractions_verifiable: false` triggers `requires_current_verification: true` on returned lessons without halting unrelated tasks.
+4. Tracks sync lag via `_read_meta.index_lag_events` and `_read_meta.late_events_detected` (events with `occurred_at <= manifest.generated_at` missing from compacted indexes due to delayed cloud sync).
 
-Recommended form:
+Any write or initialization command (`init-local`, `init-shared`, `run-start`, `run-recommend`, `run-execution`, `run-reroute`, `run-close`, `record-feedback`, `close-latest`, `observe-*`, `probe`, `compact`, `rebuild-cache`, `retract`) is rejected cleanly before any disk/SQLite call with exit code `2` when `--read-only` is set (whether placed before or after the subcommand).
 
-```text
-<ULID>__<event_type>__<run_id>__<project_slug>__<environment_slug>.json
+## Path Precedence, Alternative Configs & Binding Isolation (`--isolated-root`, `AWA_CONFIG_PATH`)
+
+Deterministic precedence: explicit CLI flag (`--config`, `--vault`, `--cache-db`, `--isolated-root`) > session environment variable (`AWA_CONFIG_PATH`, `AWA_ISOLATED_ROOT`) > saved config file > ordinary user defaults (`~/.ai-work-architect/`).
+
+- **Alternative configuration vs mandatory isolation**: Passing `AWA_CONFIG_PATH` / `--config` alone selects an **alternative configuration** (`config_selection_mode: "ALTERNATIVE_CONFIG"`, `isolation_mode: "ORDINARY"`) which may legitimately point to an external shared Vault while still anchoring omitted/null `cache_db` under `<config_dir>/.awa-cache/`. Binding perimeter containment applies when `--isolated-root`, `AWA_ISOLATED_ROOT`, or `isolated_root` in config is active (`isolation_mode: "ISOLATED"`, `perimeter_enforced: true`).
+- **Binding isolation perimeter**: Active isolation confines config, `vault_root`, `events/`, `index/`, `meta/`, `cache_db`, and SQLite `-wal`/`-shm` sidecars within `isolated_root` (`IsolationViolationError` on escape). Relative config paths resolve against `config_path.parent`; conflicting global/subcommand flags or attempts to widen/escape isolation are rejected (`exit 2`).
+- **No silent global fallback**: When an isolated target config/Vault is missing or invalid, AWA never reads or initializes `~/.ai-work-architect/`; pass `--allow-degraded` on read commands to receive an `UNAVAILABLE` diagnostic so primary work can proceed without persistence.
+- **Child processes**: `AWAConfig.child_env()` propagates `AWA_CONFIG_PATH`, `AWA_ISOLATED_ROOT`, and session identity overrides to AWA subprocesses. Externally launched runtime subagents must be verified independently in-session.
+
+### Isolated Experimental Environment Setup & Verification
+
+Initialize and verify an isolated experimental perimeter in two CLI steps before running any work:
+
+```bash
+python scripts/awa_cli.py --isolated-root <box> --config <box>/cfg.json init-local --device-id EXP --environment-id exp-env
+python scripts/awa_cli.py --isolated-root <box> --config <box>/cfg.json --read-only status
 ```
 
-The semantic de-duplication key is `event_id`, not the filename.
+Confirm in the `status` JSON that `isolation_mode == "ISOLATED"`, `perimeter_enforced == true`, `read_only == true`, and that `config_path`, `isolated_root`, `vault_root`, `index_root`, and (when read-write) `cache_db` all reside inside `<box>`, while noting `child_process_propagation` limits for external runtime workers.
 
-## Event schema and validation
+## Shared Config & Agent Identity Safety
 
-`schemas/event.schema.json` describes a valid event (JSON Schema, draft 2020-12). The CLI checks every event against the same rules before writing it. A writer without the CLI, such as a cloud agent creating files through a Drive connector, should check each new file before or right after uploading it:
+Multiple agents on one PC can share `~/.ai-work-architect/config.json` and one synced Vault safely:
 
-```text
-python scripts/awa_cli.py validate-event <event-file.json> [more files]
-```
+- Always run `python scripts/awa_cli.py --read-only status` first (or `status` when read-write). Check `host_hint` and `identity_note`.
+- If `config.json` points to another agent, pass `--environment-id <agent-id>` before the subcommand or set `AWA_ENVIRONMENT_ID=<agent-id>` for the session rather than overwriting config.
 
-The command needs no configuration and no Vault. It also checks that the file name starts with `<event_id>__<event_type>__` and that the `YYYY/MM` folder matches `occurred_at`, and it reports the size and SHA-256 of each file. Two environments can compare the hashes to confirm they see the same bytes. Exit code 0 means every file is valid; 1 means at least one is not.
+## Schema & Payload Conventions (`0.8.0`)
 
-Where Python is unavailable, use the schema with any JSON Schema validator, or follow it by hand: `event_id` is a 26-character uppercase ULID, `occurred_at` is UTC ending in `Z`, `run_id` is null or `R_` plus a ULID, and the header has no fields other than those in the example above.
+`schemas/event.schema.json` remains `schema_version: "1.0"`. New 0.8.0 reconciliation fields are additive and backward-compatible with legacy `0.7.1` events:
 
-## Retracting an event
+- **`plan_id` & `planned_steps[]`**: `step_id`, logical unit estimate, candidate resource/aggregation, expected check.
+- **`reconciliation_level`**: `SUMMARY` (`relation_to_plan: "SUMMARY_UNLINKED"` when no step plan exists) or `STEP_RECONCILED`.
+- **`STEP_RECONCILED`**: `reconciles_plan_id` links back to `plan_id`, mapping `executed_units[].exec_id` to `planned_steps[].step_id` via `linked_step_ids[]`, setting explicit `relation_to_plan` (`1:1`, `1:N_split`, `N:1_merged`, `N:M_restructured`, `ADDED_UNPLANNED`, `REPLACED`, `REWORK`, `SUMMARY_UNLINKED`), `removed_step_ids[]`, `attempt`, and separated `telemetry` provenance (`MEASURED`, `ESTIMATED`, `INFERRED`, `UNAVAILABLE`).
+- **`persistence_policy`**: `FULL`, `EXCEPTION_OR_MILESTONE`, or `NONE_OBSERVED`.
+- **Event & lifecycle integration**: `run.execution` records actual execution steps (`recommended_configuration` stays separate from `actual_configuration`), `run.rerouted` tracks plan revisions (`previous_plan_id` → `new_plan_id`, `affected_step_ids`, keeping initial `recommended` plan intact), and operational projections (`AWAVault._reproject_run` and `ReadOnlyVaultReader`) compute `reconciliation_status` (`VERIFIED`, `SUMMARY_VERIFIED`, `PARTIAL`, `HISTORICAL_UNVERIFIED`, `INCONSISTENT`) automatically across quantitative delivery (verifying explicit/reused outputs against claimed coverage without waiving gaps on `deduplication_applied` or `reused_results_count: 0`) and telemetry scope/convention bounds. `ReadOnlyVaultReader` reuses canonical payload checks on known event types (tracking invalid retractions under `invalid_retraction`) while keeping valid early retractions and future unknown `event_type`s intact.
 
-Events are never edited or deleted, including test events and mistakes. To take one out of every view, write an `event.retracted` event that names it:
+## Semantic Safeguards
 
-```text
-python scripts/awa_cli.py retract <event_id> --reason "interoperability test, not real evidence"
-python scripts/awa_cli.py retracted
-```
-
-- The retracted file stays in the Vault, byte for byte; only the projections (run state, environment profiles, observations and the indexes built from them) leave it out. Retracting `run.started` removes the run; retracting `run.closed` reopens it.
-- The retraction lives in the Vault itself, so every environment that reads the Vault applies it; it is not a private setting of one device.
-- A reason is required. A retraction cannot itself be retracted; if a retraction was a mistake, record the facts again in a new event.
-- Retract only with the user's consent and only for events that are not real evidence (tests, duplicates, clear mistakes). Do not retract evidence because it is unfavorable.
-- The CLI retracts only events it can already see, so wait for synchronization before retracting an event written elsewhere. Versions before 0.6.2 do not know retractions and still show the retracted event.
-- A writer without the CLI creates the retraction like any other event: `event_type` `event.retracted`, `run_id` null and a payload with `target_event_id` and `reason` (optionally `target_event_type`).
-
-## Several environments on one device
-
-One configuration file holds the Vault location, the cache and a default identity (`device_id`, `environment_id`). When several agents on the same device share it (Codex, Claude Code, Antigravity), each must still record events under its own environment. Override the identity for a call instead of creating or rewriting configurations:
-
-```text
-python scripts/awa_cli.py --environment-id antigravity-desktop status
-python scripts/awa_cli.py --environment-id antigravity-desktop probe
-```
-
-Precedence, for each of `environment_id` and `device_id`: the option before the command (`--environment-id`, `--device-id`), then the environment variable (`AWA_ENVIRONMENT_ID`, `AWA_DEVICE_ID`), then the configuration file. The override applies to every command that writes or filters events, never changes the configuration file, and cannot be empty. `status` reports the identity in use and where each value came from (`identity_source`: `cli`, `env` or `config`). Init commands ignore overrides and set the stored identity with their own options.
-
-Choose stable, descriptive identifiers (for example `antigravity-desktop`, `claude-code`, `codex-desktop`) and reuse them. The identity is never derived automatically: the same machine runs several agents. `status` may add a suggestion from recognized host variables (`host_hint`, currently Antigravity IDE's and CLI's) and an `identity_note` when it differs from the identity in use; treat it as a hint to confirm, not as proof. Host variables are undocumented, can change between versions and are sometimes shared by different hosts. Without a recognized host, there is no suggestion and the configured identity applies. Events already written keep the identity they were written with; a misattributed event can be retracted and recorded again.
-
-## Local write safety
-
-Local writers should write a `.tmp-*` file, flush/fsync it, then rename it into its unique final filename. Readers skip `.tmp-*` files.
-
-## Indexes are projections
-
-Files under `index/` are rebuildable and never canonical. Useful views include:
-
-- `pending.json`
-- `recent-runs.json`
-- `environments.json`
-- `capability-view.json`
-- `patterns.json` (pattern and skill observations)
-- `manifest.json`
-
-Cloud readers should prefer an index/search first, then targeted event reads.
-
-## SQLite cache
-
-The cache is local, WAL-enabled and rebuildable from Vault events. It must not be placed in the shared/synced canonical folder.
-
-Projected state does not depend on the order in which event files arrive: run state is derived from all events of the run seen so far, the most recently verified environment profile wins, and a retraction has the same effect whether it arrives before or after the event it retracts. A cache built by an older projection version is rebuilt automatically.
-
-## Privacy
-
-Default to metadata and references. Do not duplicate raw corpora, personal mail, sensitive datasets or full chat histories into the Vault merely for convenience.
+- Reject `verification_results.execution_status: "COMPLETED"` when `completeness_ratio` matches `"0/N"` or when `process_executed` / `output_produced` is `false`; never infer delivery from `output_produced: true` or technical pass without an identifiable check and supporting evidence (`REPORTED_UNVERIFIABLE` otherwise). Keep caller-declared `acceptance` provenance distinct from independently verifier-confirmed acceptance (`CONFIRMED_HUMAN_ACCEPTED` vs `UNVERIFIED_ATTESTATION_CLAIM` / `MODEL_REPORTED_UNVERIFIED` / `SOURCE_REFERENCED_UNVERIFIED` / `NO_HUMAN_FEEDBACK`).
+- Reject negative token counters/durations and `cached_input_tokens > input_tokens` under `codex_cached_included_in_input`.
+- Do not fabricate monetary conversions from token counts without a verified applicable rate.
+- Retract mistaken or test events only with user consent via `python scripts/awa_cli.py retract --event-id <ulid> --reason "<why>"`.

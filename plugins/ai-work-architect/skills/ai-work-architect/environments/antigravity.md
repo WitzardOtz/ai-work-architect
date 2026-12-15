@@ -119,3 +119,9 @@ Recommended mapping when verified:
 - Markdown artifacts -> Project Brief / Handoff Pack presentation.
 
 If the Vault sits outside the active workspace and direct editing is restricted, use the AWA Python CLI via command execution rather than writing event JSON manually. If the AWA configuration on the device was created by another agent, record events under Antigravity's own identity with `--environment-id` instead of creating a temporary configuration. In Antigravity IDE and CLI, `status` may suggest `antigravity-ide` or `antigravity-cli` from host variables (`host_hint`); confirm it before using it.
+
+## 0.8.0 Native Orchestrator Coexistence and Capability Notes
+
+- **Planner / Executor separation**: When Antigravity Orchestrator handles planning-execution handoffs and subagent tracking natively, do not build duplicate AWA orchestrator loops or duplicate task checklists. Use AWA for logical decomposition, microtask aggregation before subagent calls, minimal-context contracts, verification gates, `STEP_RECONCILED` accounting, and Vault learning.
+- **Model & effort control**: Only claim differentiated model or reasoning effort selection when the runtime explicitly exposes and verifies it; otherwise classify subagent configuration as `INHERITED` or `UNAVAILABLE`.
+- **Read-only checks & sandbox safety**: Run `python scripts/awa_cli.py --read-only --vault <path> query-context` inside read-only contexts without triggering SQLite creation. Sandbox exceptions remain `AVAILABLE_WITH_APPROVAL` until granted by the user.
