@@ -1,29 +1,37 @@
 # AI Work Architect v0.8.0-rc4
 
-[English](README.md) | [Italiano](README_IT.md)
+[English](README.md) | [**Italiano**](README_IT.md)
 
-AWA helps decide **how to structure AI-assisted work** before choosing a model. It decomposes complex work, derives execution steps, matches those steps to tools/models/effort available in the current environment, generates handoffs when another workspace/device is better suited, and learns from run outcomes without loading its whole history into the model context.
+Describe the outcome you want. AI Work Architect (AWA) helps your agent organize the work, choose available tools and check the result.
 
 ## Start here
 
-**[Practical guide in English](USER_GUIDE_EN.md)** — installation, first use, company setup, colleague reuse, access, project continuity and limitations.
+**Testing RC4? Use the Preview column.** For everyday use choose stable 0.7.1. Both versions use the same filenames. Download just the one you need.
 
-**[Bilingual documentation index](docs/README.md)** — paired English and Italian versions of all human-readable documentation.
+## Get the skill
 
-| Your situation | Start with |
-|---|---|
-| First use | Ask AWA to guide your initial setup; choose local or shared memory. |
-| First person configuring a company | Ask AWA to configure company context and provide selected sources. Review the profile, confirm its scope, and receive a message to copy to colleagues. |
-| Joining an existing company setup | Give AWA the shared profile reference. It checks your access and current version, then asks only for missing role/project details. |
-| Returning to a project | Reuse its checkpoint and scoped profile reference; clarify relevant changes without recreating the setup. |
+| Where will you use AWA? | Stable | Preview |
+|---|---|---|
+| ChatGPT / Dot · Claude | [Download 0.7.1](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.7.1/ai-work-architect-skill.zip) | [Download 0.8.0-rc4](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.8.0-rc4/ai-work-architect-skill.zip) |
+| Codex | [Download 0.7.1](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.7.1/ai-work-architect-codex-plugin.zip) | [Download 0.8.0-rc4](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.8.0-rc4/ai-work-architect-codex-plugin.zip) |
+| Antigravity · Windows | Plugin folder · [0.7.1](https://github.com/WitzardOtz/ai-work-architect/archive/refs/tags/v0.7.1.zip) | Plugin folder · [0.8.0-rc4](https://github.com/WitzardOtz/ai-work-architect/archive/refs/tags/v0.8.0-rc4.zip) |
 
-The company wizard is conversational guidance followed by the host agent, not a hosted application. The detailed workflow is in [organization context setup](references/organization-context-setup.md).
+1. **ChatGPT / Dot** · In ChatGPT open **Plugins → Skills → Add → Upload from your computer** and select the skill ZIP without extracting it. In Dot check that AWA is available in your current context.
+2. **Claude** · Open **Plugins → Add → Upload plugin** and upload the skill ZIP. If you see **Customize**, use **Skills → + → Create skill → Upload a skill**.
+3. **Codex** · Open **Customize → Plugins → Add** and choose the plugin ZIP upload option. See the guide for the marketplace route.
+4. **Antigravity on Windows** · Extract the archive you chose. Copy only the inner `plugins/ai-work-architect/` folder to `%USERPROFILE%\.gemini\config\plugins\`. Restart and check **Plugins → Installed**. Already have AWA? Read the [migration steps](environments/antigravity.md) first.
 
 ## Guided first use
 
-At first use, AWA checks for existing configuration and guides you through local or shared persistence when needed. Google Drive is optional. The agent verifies the available storage adapter, reports any access limitations, and resumes your task. Existing healthy profiles are reused without repeating setup. See [guided setup](references/first-run-setup.md).
+Check that **AI Work Architect** is enabled. Select it in chat if your app allows it and try this message.
 
-## Latest release — v0.8.0-rc4 (pre-release, Release Candidate), 15 December 2026
+> Use AI Work Architect. Read the version from SKILL.md and tell me what it is. If you cannot verify it, say so. Help me plan a 30-minute meeting to decide the budget for our next event. Leave memory unconfigured for now.
+
+If you chose the preview, look for **0.8.0-rc4**. You can start without Python, Google Drive or persistent memory (Vault).
+
+**[Practical guide and troubleshooting](USER_GUIDE_EN.md#1-install-and-start)** · [All releases](https://github.com/WitzardOtz/ai-work-architect/releases) · [Documentation](docs/README.md)
+
+## Preview release — v0.8.0-rc4 (pre-release, Release Candidate), 15 December 2026
 
 This is a release candidate published for a small group of users while the behavioural validation campaign is in progress. Version 0.7.1 remains the last stable release.
 
@@ -61,30 +69,6 @@ This is a release candidate published for a small group of users while the behav
 - Model and tool knowledge is treated as perishable: AWA checks what the current environment offers before naming a resource, and the [observation commands](references/logging-learning.md) that build its evidence are documented.
 - Environment profiles for Claude, Codex and Antigravity were reviewed and dated; `SKILL.md` now references the CLI and every supporting file.
 - All changes are listed in [CHANGELOG.md](CHANGELOG.md). Structural checks and runtime tests pass; comparative behavioral efficacy has not yet been established.
-
-## Get the skill
-
-For Antigravity, install AWA as a native plugin: copy the folder `plugins/ai-work-architect/` of this repository into Antigravity's global plugins folder (`%USERPROFILE%\.gemini\config\plugins\` on Windows), restart the app and check Plugins → Installed. This is verified on Windows 11: Antigravity Desktop, IDE and CLI share that folder. In the CLI, invoke the skill as `/ai-work-architect:ai-work-architect`. If AWA was installed before as a skill, follow the migration steps first, so that two copies are never active and no link target is deleted. Procedure, updates and the Antigravity CLI: [Antigravity profile](environments/antigravity.md).
-
-Download the ready-made package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest):
-
-| Environment | Package | How to install |
-|---|---|---|
-| Claude Code, GitHub marketplace | no download | `claude plugin marketplace add WitzardOtz/ai-work-architect`, then `claude plugin install ai-work-architect@witzardotz`. Native validation pending. |
-| Codex (ChatGPT desktop app), from GitHub — recommended | no download | In Customize, open Plugins, choose Add → Add plugin marketplace, enter `WitzardOtz/ai-work-architect` as source and `main` as Git reference, then install AI Work Architect from the WitzardOtz marketplace. New versions are read from this repository, with no ZIP to upload again; if one does not appear, use the refresh button on the Plugins page. |
-| Codex, offline package | [`ai-work-architect-codex-plugin.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-codex-plugin.zip) | In Customize, open Plugins, choose Add and upload the ZIP. Remove a previous copy first. Codex shows the AWA version from the plugin manifest. |
-| Claude apps (claude.ai, desktop) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Upload the ZIP where the app accepts skills. |
-| Claude Code and other agents that read a skills folder (for Antigravity, prefer the native plugin above) | [`ai-work-architect-skill.zip`](https://github.com/WitzardOtz/ai-work-architect/releases/latest/download/ai-work-architect-skill.zip) | Extract it into the agent's skills folder, so that you get `.../skills/ai-work-architect/SKILL.md`. Claude Code reads `~/.claude/skills/`. On older Antigravity installations, global skills are in `~/.gemini/config/skills/`; do not keep a skill copy there once the plugin is installed. |
-
-Both packages contain the same complete skill: `SKILL.md` refers to files under `references/`, `templates/`, `environments/` and `scripts/`, so do not install `SKILL.md` alone. An installed copy does not update itself: install the new package after each release. The instructions need no runtime; the optional local CLI needs Python 3.9 or later and uses only the standard library.
-
-Developers can also clone the repository. GitHub's automatic "Source code" archives extract as `ai-work-architect-main` and have no Codex manifest, so use the packages above for installation.
-
-```bash
-git clone https://github.com/WitzardOtz/ai-work-architect.git
-```
-
-The repository contains reusable instructions, scripts, templates and tests. Your personal configuration, Vault events, caches and run artifacts belong outside this package and are not included. Installing the skill does not connect accounts or configure shared persistence; the first-run instructions guide that choice.
 
 ## Company context setup
 

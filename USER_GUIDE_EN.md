@@ -8,19 +8,52 @@ It is a skill with instructions, templates and supporting tools. The wizard is a
 
 ## 1. Install and start
 
-In Codex, the simplest way is to add this repository as a plugin marketplace (`WitzardOtz/ai-work-architect`, reference `main`) and install AI Work Architect from it; see [the README](README.md#get-the-skill). Otherwise, download the package for your environment from the [latest release](https://github.com/WitzardOtz/ai-work-architect/releases/latest): `ai-work-architect-skill.zip` for Claude, Claude Code, Antigravity and other agents, `ai-work-architect-codex-plugin.zip` for Codex without the marketplace. The table in [the README](README.md#get-the-skill) says where each one goes. Install the whole package, not `SKILL.md` alone, and install the new package after each release: an installed copy does not update itself.
+Pick one row and one version. Choose **Stable** for everyday use or **Preview** if you were invited to test RC4. The links below point to the exact versions shown.
 
-For Claude Code, run `claude plugin marketplace add WitzardOtz/ai-work-architect` and `claude plugin install ai-work-architect@witzardotz`. For updates consult `claude plugin --help` and verify the installed version. Native testing is pending.
+| Where will you use AWA? | Stable | Preview |
+|---|---|---|
+| ChatGPT / Dot · Claude | [Download 0.7.1](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.7.1/ai-work-architect-skill.zip) | [Download 0.8.0-rc4](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.8.0-rc4/ai-work-architect-skill.zip) |
+| Codex | [Download 0.7.1](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.7.1/ai-work-architect-codex-plugin.zip) | [Download 0.8.0-rc4](https://github.com/WitzardOtz/ai-work-architect/releases/download/v0.8.0-rc4/ai-work-architect-codex-plugin.zip) |
+| Antigravity · Windows | Plugin folder · [0.7.1](https://github.com/WitzardOtz/ai-work-architect/archive/refs/tags/v0.7.1.zip) | Plugin folder · [0.8.0-rc4](https://github.com/WitzardOtz/ai-work-architect/archive/refs/tags/v0.8.0-rc4.zip) |
 
-For Antigravity Desktop, copy the folder `plugins/ai-work-architect/` of the repository into Antigravity's global plugins folder (`%USERPROFILE%\.gemini\config\plugins\` on Windows), restart the app and check Plugins → Installed; this is verified on Windows 11, where the same installation also serves Antigravity IDE and CLI (in the CLI, `/ai-work-architect:ai-work-architect`). If AWA was installed before as a skill, migrate first so that only one copy is active. Steps, updates, the Antigravity CLI and a request you can give the Antigravity agent to do it for you: [Antigravity profile](environments/antigravity.md).
+### ChatGPT and Dot
 
-Then tell the agent:
+1. Download `ai-work-architect-skill.zip` and keep it zipped.
+2. In ChatGPT open **Plugins → Skills → Add → Upload from your computer**, choose the ZIP and wait for the scan. Confirm installation if prompted.
+3. Look for **AI Work Architect** or `ai-work-architect` among installed skills. If you use Dot, check that it is available there too. Availability can vary by product, plan and workspace permissions.
+4. If **Skills** is missing or uploads are disabled, check your account and ask your administrator about permissions. Attaching the file to a chat does not install it. [OpenAI guide](https://help.openai.com/en/articles/20001066-skills-in-chatgpt)
 
-> Use AI Work Architect and help me configure it for first use.
+### Claude
 
-AWA checks existing configuration. If absent, it guides your choice between local and shared memory and verifies accessible storage. Google Drive is optional. An environment without access to the selected memory must state that limitation instead of pretending it saved work.
+Open **Plugins → Add → Upload plugin** and upload `ai-work-architect-skill.zip` without extracting it. If your interface shows **Customize**, choose **Skills → + → Create skill → Upload a skill**. Check for AWA among enabled plugins or skills. [Claude guide](https://support.claude.com/en/articles/12512180-use-skills-in-claude)
 
-Memory setup and company setup are independent: having a Vault does not mean your company's policies are already configured.
+### Codex
+
+For the version you chose, use `ai-work-architect-codex-plugin.zip`. In **Customize → Plugins → Add**, select the ZIP upload option. Check the version in the plugin details.
+
+Alternatively, choose **Add plugin marketplace**, enter `WitzardOtz/ai-work-architect` and install **AI Work Architect**. The Git reference `main` tracks development and can include a preview. For a specific version use the ZIP in the table.
+
+### Antigravity on Windows
+
+1. If you already have a skill or plugin copy, follow the [migration guide](environments/antigravity.md) first. Keep only one active copy.
+2. Extract the archive in the table. Open the extracted folder, then `plugins`. Copy the `ai-work-architect` folder into `%USERPROFILE%\.gemini\config\plugins\`.
+3. Check for `%USERPROFILE%\.gemini\config\plugins\ai-work-architect\.antigravity-plugin\plugin.json`. Restart the app and open **Plugins → Installed** or **Customizations → Installed**. Check that AWA is enabled. The IDE and CLI may share the global installation.
+
+### Claude Code and other agents
+
+For Claude Code run `claude plugin marketplace add WitzardOtz/ai-work-architect`, then `claude plugin install ai-work-architect@witzardotz`. Native verification is still pending. See `claude plugin --help` for updates. If your agent reads skill folders, extract the skill ZIP into its skills directory. Check for `.../skills/ai-work-architect/SKILL.md` and keep the subfolders.
+
+### First run
+
+Select AWA in the app if possible and send this message.
+
+> Use AI Work Architect. Read the version from SKILL.md and tell me what it is. If you cannot verify it, say so. Help me plan a 30-minute meeting to decide the budget for our next event. Leave memory unconfigured for now.
+
+Compare the file or manifest version with your chosen column. A well-organized response alone does not establish activation. If the previous version appears, check for duplicate active copies. To update a manual installation, use the ZIP for your chosen release and the app's update process. If you can only see the skill name and cannot access the file, the version is unverified.
+
+### Optional memory
+
+You can start with the skill alone. To reuse lessons across tasks, ask the agent to guide you through local or shared memory setup. Google Drive is optional. The agent should report any access limitations. Set up a company profile separately.
 
 ## 2. If you are the first person configuring the company
 
